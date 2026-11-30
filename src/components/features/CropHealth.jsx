@@ -253,7 +253,7 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
       },
       legend: {
         bottom: 0, itemWidth: 10, itemHeight: 10, textStyle: { fontSize: 10 },
-        data: ['5-Year Average', 'Current Data']
+        data: [t('fiveYearAverage'), t('currentData')]
       },
       xAxis: {
         type: 'time',
@@ -267,13 +267,13 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
       },
       series: [
         {
-          name: '5-Year Average', type: 'line', smooth: true, showSymbol: false,
+          name: t('fiveYearAverage'), type: 'line', smooth: true, showSymbol: false,
           data: avgSeries,
           lineStyle: { color: '#888', width: 2, type: 'dashed' },
           itemStyle: { color: '#888' }
         },
         {
-          name: 'Current Data', type: 'line', smooth: true, showSymbol: false,
+          name: t('currentData'), type: 'line', smooth: true, showSymbol: false,
           data: currentSeries,
           lineStyle: { color: '#0000ee', width: 2.5 },
           itemStyle: { color: '#0000ee' }
@@ -459,23 +459,23 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
                            style={{ width: '100%', height: 250, objectFit: 'contain' }} />
                     ) : (
                       <div style={{ height: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: 13 }}>
-                        No image available
+                        {t('noImageAvailable')}
                       </div>
                     )}
                   </div>
 
                   {/* Chart */}
                   <div style={{ flex: 1 }}>
-                    <div style={{ color: '#1a9850', fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Chart</div>
+                    <div style={{ color: '#1a9850', fontWeight: 700, fontSize: 13, marginBottom: 8 }}>{t('chart')}</div>
                     {pastureTrendOption ? (
                       <ReactECharts option={pastureTrendOption} style={{ width: '100%', height: 250 }} />
                     ) : (
                       <div style={{ height: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: 13 }}>
-                        No graph data available
+                        {t('noGraphDataAvailable')}
                       </div>
                     )}
                     <div style={{ fontSize: 10, color: '#444', display: 'flex', alignItems: 'center', gap: 4, marginTop: 8 }}>
-                      <span style={{ width: 8, height: 8, background: '#3b9ad9', display: 'inline-block' }} /> NDVI
+                      <span style={{ width: 8, height: 8, background: '#3b9ad9', display: 'inline-block' }} /> {t('ndvi')}
                     </div>
                   </div>
                 </div>
@@ -483,18 +483,18 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
                 {nextReportDate && (
                   <div style={{ textAlign: 'center', color: '#2f8fc9', fontWeight: 700, fontSize: 13, padding: '6px 0',
                                 marginTop: 12, borderBottom: '1px solid #ccc' }}>
-                    *Next data will be available soon.
+                    {t('nextDataAvailableSoon')}
                   </div>
                 )}
 
                 {/* Compared to 5-year average */}
                 <div style={{ color: '#1a9850', fontWeight: 700, fontSize: 13, margin: '12px 0 4px' }}>
-                  Compared to 5-Year Historical Average
+                  {t('comparedTo5YearHistoricalAverage')}
                 </div>
                 {pastureCompareOption ? (
                   <ReactECharts option={pastureCompareOption} style={{ width: '100%', height: 240 }} />
                 ) : (
-                  <div style={{ padding: 20, color: '#64748b', fontSize: 13 }}>No comparison data available</div>
+                  <div style={{ padding: 20, color: '#64748b', fontSize: 13 }}>{t('noComparisonDataAvailable')}</div>
                 )}
 
                 {/* Disclaimer link */}
@@ -503,7 +503,7 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
                     onClick={() => setShowDisclaimer(true)}
                     style={{ background: 'none', border: 'none', color: '#b03a00', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}
                   >
-                    ⓘ Disclaimer
+                    ⓘ {t('disclaimer')}
                   </button>
                 </div>
               </div>
@@ -512,7 +512,7 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
             <>
               <div style={{marginBottom: '20px'}}>
                 <label style={{fontSize: '14px', fontWeight: '600', color: 'var(--text-1)', marginRight: '12px'}}>
-                  Select Date:
+                  {t('selectDate')}
                 </label>
                 <select
                   value={selectedDate?.Date || ''}
@@ -530,13 +530,13 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
                 >
                   {pngData.map((item) => (
                     <option key={item.Date} value={item.Date}>
-                      {formatDate(item.Date)}{item.Date === lastPngDate ? ' (Last PNG)' : ''}
+                      {formatDate(item.Date)}{item.Date === lastPngDate ? ` ${t('lastPng')}` : ''}
                     </option>
                   ))}
                 </select>
                 {nextReportDate && (
                   <div style={{marginTop: '8px', fontSize: '13px', color: '#64748b'}}>
-                    Next Crop Health report will be available on: <span style={{fontWeight: '600', color: '#1e293b'}}>{nextReportDate}</span>
+                    {t('nextCropHealthReport')} <span style={{fontWeight: '600', color: '#1e293b'}}>{nextReportDate}</span>
                   </div>
                 )}
               </div>
@@ -549,7 +549,7 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
                   padding: '20px'
                 }}>
                   <h5 style={{fontSize: '16px', fontWeight: '600', color: 'var(--text-1)', marginBottom: '12px'}}>
-                    NDVI Image
+                    {t('ndviImage')}
                   </h5>
                   {selectedDate && selectedDate.png && selectedDate.png.ndvi && selectedDate.png.ndvi !== 'None' ? (
                     <img
@@ -575,7 +575,7 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
                       border: '2px dashed #cbd5e1'
                     }}>
                       <div style={{textAlign: 'center', color: '#64748b'}}>
-                        <div style={{fontSize: '14px'}}>No image available for this date</div>
+                        <div style={{fontSize: '14px'}}>{t('noImageAvailable')}</div>
                       </div>
                     </div>
                   )}
@@ -588,7 +588,7 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
                   padding: '20px'
                 }}>
                   <h5 style={{fontSize: '16px', fontWeight: '600', color: 'var(--text-1)', marginBottom: '12px'}}>
-                    NDVI Trend
+                    {t('ndviTrend')}
                   </h5>
                   {chartOption ? (
                     <div style={{
@@ -611,7 +611,7 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
                       border: '2px dashed #cbd5e1'
                     }}>
                       <div style={{textAlign: 'center', color: '#64748b'}}>
-                        <div style={{fontSize: '14px'}}>No graph data available</div>
+                        <div style={{fontSize: '14px'}}>{t('noGraphDataAvailable')}</div>
                       </div>
                     </div>
                   )}
@@ -621,7 +621,7 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
           )}
         </div>
         <div className="modal-actions">
-          <button className="btn btn-ghost" onClick={onClose}>Close</button>
+          <button className="btn btn-ghost" onClick={onClose}>{t('close')}</button>
         </div>
       </div>
 
@@ -630,7 +630,7 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
         <div className="modal-overlay" style={{zIndex: 2000}}>
           <div className="modal" style={{width: '500px', maxWidth: '90vw'}}>
             <div className="modal-head">
-              <h3>Disclaimer</h3>
+              <h3>{t('disclaimer')}</h3>
               <button className="btn btn-ghost btn-sm" onClick={() => setShowDisclaimer(false)}>
                 <X className="ic-xs" />
               </button>
@@ -638,19 +638,19 @@ export default function CropHealth({ onClose, onBack, farmId, clientId, farmCate
             <div className="modal-body">
               <div style={{padding: '20px'}}>
                 <h5 style={{fontSize: '18px', fontWeight: '600', color: 'var(--text-1)', marginBottom: '16px'}}>
-                  {isPastureCategory ? 'Crop Health (Pasture)' : 'Crop Health'}
+                  {isPastureCategory ? t('cropHealthPasture') : t('cropHealth')}
                 </h5>
                 <p style={{fontSize: '14px', color: 'var(--text-1)', lineHeight: '1.6'}}>
                   {isPastureCategory
-                    ? 'NDVI is a normalized difference vegetation index and is a proxy for the greenness and canopy structure. It helps in identifying the growth of pasture compared to a standard pasture. However, a few issues can not be identified by NDVI e.g. impact only on the grass quality. NDVI data is subjected to available satellite passes and cloud free environment.'
-                    : 'NDVI is a normalized difference vegetation index and is a proxy for the greenness and canopy structure. It helps in identifying the growth of a crop compared to a standard crop. However, a few issues can not be identified by NDVI e.g. impact only on the grains. NDVI data is subjected to available satellite passes and cloud free environment.'
+                    ? t('cropHealthDisclaimerPasture')
+                    : t('cropHealthDisclaimer')
                   }
                 </p>
               </div>
             </div>
             <div className="modal-actions">
               <button className="btn btn-primary" onClick={() => setShowDisclaimer(false)}>
-                Close
+                {t('close')}
               </button>
             </div>
           </div>

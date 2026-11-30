@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { X, ArrowLeft, Cloud, Calendar, Info } from 'lucide-react';
 import ReactECharts from 'echarts-for-react';
 import axios from 'axios';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function NDCI({ onClose, onBack, farmId, clientId }) {
+  const { t } = useLanguage();
   const [ndciData, setNDCIData] = useState([]);
   const [graphData, setGraphData] = useState([]);
   const [selectedEntry, setSelectedEntry] = useState(null);
@@ -18,7 +20,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
     if (farmId && clientId) {
       fetchNDCIData();
     } else if (farmId && !clientId) {
-      setError('Data will be available soon');
+      setError(t('ndciDataSoon'));
     }
   }, [farmId, clientId]);
 
@@ -60,7 +62,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
       const apiKey = keyResponse.data.api_key;
 
       // Step 2 - Fetch NDCI array
-      const response = await axios.get('https://api.sat2farm.com/satellite_report/prod', {
+      const response = await axios.get(import.meta.env.VITE_SATELLITE_REPORT_API_URL, {
         params: { 
           key: apiKey, 
           startDate: '', 
@@ -71,7 +73,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
 
       // Check if data is being processed
       if (response.data?.message && response.data.message.includes('currently being processed')) {
-        setError('Data under process');
+        setError(t('ndciDataUnderProcess'));
         return;
       }
 
@@ -104,7 +106,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
 
     } catch (err) {
       console.error('NDCI error:', err);
-      setError('Failed to fetch NDCI data');
+      setError(t('ndciFetchFailed'));
     } finally {
       setLoading(false);
     }
@@ -245,7 +247,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
     if (!hasGraphData) return {};
     return {
       title: {
-        text: 'NDCI Graph',
+        text: t('ndciGraph'),
         left: 'center',
         textStyle: { fontSize: 16, fontWeight: 700, color: '#1e293b' }
       },
@@ -261,7 +263,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
       },
       yAxis: {
         type: 'value',
-        name: 'Mean Value of NDCI',
+        name: t('meanValueOfNDCI'),
         nameLocation: 'middle',
         nameGap: 55,
         nameTextStyle: { color: '#6b7280', fontSize: 11 },
@@ -317,7 +319,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
           {/* Loading */}
           {loading && (
             <div style={{ textAlign: 'center', padding: '60px' }}>
-              <div style={{ color: 'var(--text-2)' }}>Loading NDCI data...</div>
+              <div style={{ color: 'var(--text-2)' }}>{t('loadingNDCIData')}</div>
             </div>
           )}
 
@@ -344,10 +346,10 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
               </div>
               <div>
                 <h4 style={{ fontSize: '16px', fontWeight: '600', color: '#374151', marginBottom: '4px' }}>
-                  No data due to cloud
+                  {t('noDataDueToCloud')}
                 </h4>
                 <p style={{ fontSize: '14px', color: '#6b7280', margin: 0 }}>
-                  Next NDCI data will be available by {getNextAvailableDate()}
+                  {t('nextNDCIDataAvailable')} {getNextAvailableDate()}
                 </p>
               </div>
             </div>
@@ -595,7 +597,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
                     fontSize: '13px', fontWeight: '600',
                     color: '#374151', marginBottom: '12px'
                   }}>
-                    Normalized Difference Chlorophyll Index
+                    {t('normalizedDifferenceChlorophyllIndex')}
                   </div>
                   {selectedEntry?.png?.ndci && selectedEntry.png.ndci !== 'None' ? (
                     <img
@@ -614,7 +616,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
                       gap: '8px', color: '#6b7280', padding: '40px'
                     }}>
                       <Cloud size={24} />
-                      <span>No image available</span>
+                      <span>{t('noImageAvailable')}</span>
                     </div>
                   )}
                 </div>
@@ -632,7 +634,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
                       justifyContent: 'center', height: '280px',
                       color: '#6b7280'
                     }}>
-                      Loading graph...
+                      {t('loadingGraph')}
                     </div>
                   ) : hasGraphData ? (
                     <ReactECharts
@@ -647,7 +649,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
                     }}>
                       <Cloud size={32} color="#9ca3af" />
                       <span style={{ fontSize: '14px' }}>
-                        Graph data not available
+                        {t('graphDataNotAvailable')}
                       </span>
                     </div>
                   )}
@@ -659,7 +661,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
                 textAlign: 'center', padding: '12px',
                 color: '#1e3a5f', fontSize: '15px', fontWeight: '500'
               }}>
-                Next NDCI data will be available by {getNextAvailableDate()}
+                {t('nextNDCIDataAvailable')} {getNextAvailableDate()}
               </div>
             </>
           )}
@@ -706,7 +708,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
                 color: '#374151',
                 margin: 0
               }}>
-                NDCI Disclaimer
+                {t('ndciDisclaimer')}
               </h4>
               <button
                 onClick={() => setShowDisclaimer(false)}
@@ -746,7 +748,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
                   cursor: 'pointer'
                 }}
               >
-                Close
+                {t('close')}
               </button>
               <button
                 onClick={() => setShowDisclaimer(false)}
@@ -761,7 +763,7 @@ export default function NDCI({ onClose, onBack, farmId, clientId }) {
                   cursor: 'pointer'
                 }}
               >
-                OK
+            {t('ok')}
               </button>
             </div>
           </div>
