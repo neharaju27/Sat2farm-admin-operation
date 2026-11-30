@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { X, ArrowLeft, Info } from 'lucide-react';
 import ReactECharts from 'echarts-for-react';
 import axios from 'axios';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function LSWI({ onClose, onBack, farmId, clientId }) {
+  const { t } = useLanguage();
   const [satelliteData, setSatelliteData] = useState([]);
   const [selectedDate, setSelectedDate] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -15,7 +17,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
     if (farmId && clientId) {
       fetchSatelliteData();
     } else if (farmId && !clientId) {
-      setError('Data will be available soon');
+      setError(t('dataAvailableSoon'));
     }
   }, [farmId, clientId]);
 
@@ -53,7 +55,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
         await fetchChartData(validData);
       }
     } catch (err) {
-      setError('Data will be available soon');
+      setError(t('dataAvailableSoon'));
     } finally {
       setLoading(false);
     }
@@ -114,7 +116,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
   const chartOption = chartData && chartData.length > 0 ? {
     backgroundColor: '#ffffff',
     title: {
-      text: 'LSWI Graph',
+      text: t('lswiGraph'),
       left: 'center',
       textStyle: {
         fontSize: 16,
@@ -126,7 +128,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
       trigger: 'axis',
       formatter: (params) => {
         const item = params[0];
-        return `Date: ${item.name}<br/>Mean Value of LSWI: ${item.value.toFixed(4)}`;
+        return `${t('date')}: ${item.name}<br/>${t('meanValueOfLswi')}: ${item.value.toFixed(4)}`;
       }
     },
     grid: {
@@ -154,7 +156,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
     },
     yAxis: {
       type: 'value',
-      name: 'Mean Value of LSWI',
+      name: t('meanValueOfLswi'),
       nameTextStyle: {
         color: '#64748b',
         fontWeight: 600
@@ -233,7 +235,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
             className="btn btn-ghost btn-sm" 
             onClick={() => setShowDisclaimer(true)}
             style={{marginRight: '8px'}}
-            title="Disclaimer"
+            title={t('disclaimer')}
           >
             <Info className="ic-xs" />
           </button>
@@ -244,7 +246,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
         <div className="modal-body" style={{overflowY: 'auto'}}>
           {loading ? (
             <div style={{textAlign: 'center', padding: '40px', color: 'var(--text-2)'}}>
-              Loading satellite data...
+              {t('loadingLswiData')}
             </div>
           ) : error ? (
             <div style={{textAlign: 'center', padding: '40px', color: '#2563eb'}}>
@@ -254,7 +256,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
             <>
               <div style={{marginBottom: '20px'}}>
                 <label style={{fontSize: '14px', fontWeight: '600', color: 'var(--text-1)', marginRight: '12px'}}>
-                  Select Date:
+                  {t('selectDate')}
                 </label>
                 <select 
                   value={selectedDate?.Date || ''} 
@@ -272,13 +274,13 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
                 >
                   {pngData.map((item) => (
                     <option key={item.Date} value={item.Date}>
-                      {formatDate(item.Date)}{item.Date === lastPngDate ? ' (Last PNG)' : ''}
+                      {formatDate(item.Date)}{item.Date === lastPngDate ? ` ${t('lastPng')}` : ''}
                     </option>
                   ))}
                 </select>
                 {nextReportDate && (
                   <div style={{marginTop: '8px', fontSize: '13px', color: '#64748b'}}>
-                    Next LSWI report will be available on: <span style={{fontWeight: '600', color: '#1e293b'}}>{nextReportDate}</span>
+                    {t('nextLswiReport')} <span style={{fontWeight: '600', color: '#1e293b'}}>{nextReportDate}</span>
                   </div>
                 )}
               </div>
@@ -291,7 +293,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
                   padding: '20px'
                 }}>
                   <h5 style={{fontSize: '16px', fontWeight: '600', color: 'var(--text-1)', marginBottom: '12px'}}>
-                    LSWI Image
+                    {t('lswiImage')}
                   </h5>
                   {selectedDate && selectedDate.png && selectedDate.png.lswi && selectedDate.png.lswi !== 'None' ? (
                     <img 
@@ -317,7 +319,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
                       border: '2px dashed #cbd5e1'
                     }}>
                       <div style={{textAlign: 'center', color: '#64748b'}}>
-                        <div style={{fontSize: '14px'}}>No image available for this date</div>
+                        <div style={{fontSize: '14px'}}>{t('noImageAvailable')}</div>
                       </div>
                     </div>
                   )}
@@ -330,7 +332,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
                   padding: '20px'
                 }}>
                   <h5 style={{fontSize: '16px', fontWeight: '600', color: 'var(--text-1)', marginBottom: '12px'}}>
-                    LSWI Trend
+                    {t('lswiTrend')}
                   </h5>
                   {chartOption ? (
                     <div style={{
@@ -353,7 +355,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
                       border: '2px dashed #cbd5e1'
                     }}>
                       <div style={{textAlign: 'center', color: '#64748b'}}>
-                        <div style={{fontSize: '14px'}}>No graph data available</div>
+                        <div style={{fontSize: '14px'}}>{t('noGraphDataAvailable')}</div>
                       </div>
                     </div>
                   )}
@@ -363,7 +365,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
           )}
         </div>
         <div className="modal-actions">
-          <button className="btn btn-ghost" onClick={onClose}>Close</button>
+          <button className="btn btn-ghost" onClick={onClose}>{t('close')}</button>
         </div>
       </div>
 
@@ -372,7 +374,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
         <div className="modal-overlay" style={{zIndex: 2000}}>
           <div className="modal" style={{width: '500px', maxWidth: '90vw'}}>
             <div className="modal-head">
-              <h3>Disclaimer</h3>
+              <h3>{t('disclaimer')}</h3>
               <button className="btn btn-ghost btn-sm" onClick={() => setShowDisclaimer(false)}>
                 <X className="ic-xs" />
               </button>
@@ -383,7 +385,7 @@ export default function LSWI({ onClose, onBack, farmId, clientId }) {
                   LSWI
                 </h5>
                 <p style={{fontSize: '14px', color: 'var(--text-1)', lineHeight: '1.6'}}>
-                  LSWI is Land Surface Wetness Index and captures the moisture in the canopy when land is not barren. If the soil is dry, its impact may be seen on the LSWI after a couple of weeks. This should not be used for irrigation scheduling. LSWI data is subjected to available satellite passes and cloud free environment.
+                  {t('lswiDisclaimerText')}
                 </p>
               </div>
             </div>

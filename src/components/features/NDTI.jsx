@@ -1,9 +1,13 @@
+
 import { useState, useEffect } from 'react';
 import { X, ArrowLeft, Cloud, Calendar, Info } from 'lucide-react';
 import ReactECharts from 'echarts-for-react';
 import axios from 'axios';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function NDTI({ onClose, onBack, farmId, clientId }) {
+  const { t } = useLanguage();
+
   const [ndtiData, setNDTIData] = useState([]);
   const [graphData, setGraphData] = useState([]);
   const [selectedEntry, setSelectedEntry] = useState(null);
@@ -14,25 +18,31 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
   const [calendarMonth, setCalendarMonth] = useState(new Date(2026, 7, 1));
   const [showDisclaimer, setShowDisclaimer] = useState(false);
 
+  const locale = t('locale') === 'es' ? 'es-ES' : 'en-US';
+
   useEffect(() => {
     if (farmId && clientId) {
       fetchNDTIData();
     } else if (farmId && !clientId) {
-      setError('Data will be available soon');
+      setError(t('ndtiDataSoon'));
     }
   }, [farmId, clientId]);
 
   const formatDate = (timestamp) => {
     const date = new Date(timestamp);
-    return date.toLocaleDateString('en-GB', {
-      day: '2-digit', month: '2-digit', year: 'numeric'
+    return date.toLocaleDateString(locale, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
     }).split('/').join('-');
   };
 
   const formatDateShort = (timestamp) => {
     const date = new Date(timestamp);
-    return date.toLocaleDateString('en-GB', {
-      day: '2-digit', month: '2-digit', year: 'numeric'
+    return date.toLocaleDateString(locale, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
     }).split('/').join('-');
   };
 
@@ -40,44 +50,59 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
     const today = new Date();
     const daysUntilSaturday = (6 - today.getDay() + 7) % 7;
     const nextSaturday = new Date(today);
+
     nextSaturday.setDate(
       today.getDate() + (daysUntilSaturday === 0 ? 7 : daysUntilSaturday)
     );
-    return nextSaturday.toLocaleDateString('en-US', {
-      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+
+    return nextSaturday.toLocaleDateString(locale, {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
     });
   };
 
   const fetchNDTIData = async () => {
     setLoading(true);
     setError(null);
+
     try {
       // Step 1 - Get API key
       const keyResponse = await axios.get(
         import.meta.env.VITE_FETCH_FARMER_KEY_API_URL,
         { params: { client_id: clientId } }
       );
+
       const apiKey = keyResponse.data.api_key;
 
       // Step 2 - Fetch NDTI array
-      const response = await axios.get('https://api.sat2farm.com/satellite_report/prod', {
-        params: { 
-          key: apiKey, 
-          startDate: '', 
-          endDate: '', 
-          farm_id: farmId 
+      const response = await axios.get(
+        import.meta.env.VITE_SATELLITE_REPORT_API_URL,
+        {
+          params: {
+            key: apiKey,
+            startDate: '',
+            endDate: '',
+            farm_id: farmId
+          }
         }
-      });
+      );
 
       // Check if data is being processed
-      if (response.data?.message && response.data.message.includes('currently being processed')) {
-        setError('Data under process');
+      if (
+        response.data?.message &&
+        response.data.message.includes('currently being processed')
+      ) {
+        setError(t('ndtiDataUnderProcess'));
         return;
       }
 
       const data = Array.isArray(response.data) ? response.data : [];
+
       console.log('NDTI API Response:', response.data);
       console.log('NDTI Sample Data:', data[0]);
+
       setNDTIData(data);
 
       // Step 3 - Set latest valid entry as default
@@ -85,11 +110,14 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
         item.png?.ndti &&
         item.png.ndti !== 'None'
       );
+
       if (validEntries.length > 0) {
         const latestEntry = [...validEntries].sort(
           (a, b) => new Date(b.Date) - new Date(a.Date)
         )[0];
+
         setSelectedEntry(latestEntry);
+
         setCalendarMonth(
           new Date(
             new Date(latestEntry.Date).getFullYear(),
@@ -104,7 +132,7 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
 
     } catch (err) {
       console.error('NDTI error:', err);
-      setError('Failed to fetch NDTI data');
+      setError(t('ndtiFetchFailed'));
     } finally {
       setLoading(false);
     }
@@ -132,9 +160,9 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
     for (const result of results) {
       if (result.status === 'fulfilled') {
         const { timestamp, stats } = result.value;
+
         console.log('Stats JSON sample:', stats);
 
-        // Try different possible field names for mean NDTI value
         const meanValue =
           stats?.mean ??
           stats?.ndti_mean ??
@@ -156,6 +184,7 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
 
     // Sort chronologically
     points.sort((a, b) => a.timestamp - b.timestamp);
+
     setGraphData(points);
     setGraphLoading(false);
   };
@@ -171,6 +200,7 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
+
     return `${year}-${month}-${day}`;
   };
 
@@ -183,6 +213,7 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
 
   const getEntryForDate = (date) => {
     const dateKey = getDateKey(date);
+
     return validImageEntries.find(item => {
       const itemDate = new Date(item.Date);
       return getDateKey(itemDate) === dateKey;
@@ -191,7 +222,9 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
 
   const handleDateSelect = (date) => {
     const entry = getEntryForDate(date);
+
     if (!entry) return;
+
     setSelectedEntry(entry);
     setCalendarMonth(new Date(date.getFullYear(), date.getMonth(), 1));
     setShowCalendar(false);
@@ -212,10 +245,13 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
   const getCalendarDays = () => {
     const year = calendarMonth.getFullYear();
     const month = calendarMonth.getMonth();
+
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
+
     const daysInMonth = lastDay.getDate();
     const startingDay = firstDay.getDay();
+
     const days = [];
 
     for (let i = 0; i < startingDay; i++) {
@@ -231,7 +267,9 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
 
   const isSelectedDate = (date) => {
     if (!date || !selectedEntry) return false;
+
     const selected = new Date(selectedEntry.Date);
+
     return (
       date.getFullYear() === selected.getFullYear() &&
       date.getMonth() === selected.getMonth() &&
@@ -243,40 +281,66 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
 
   const getChartOption = () => {
     if (!hasGraphData) return {};
+
     return {
       title: {
-        text: 'NDTI Graph',
+        text: t('ndtiGraph'),
         left: 'center',
-        textStyle: { fontSize: 16, fontWeight: 700, color: '#1e293b' }
+        textStyle: {
+          fontSize: 16,
+          fontWeight: 700,
+          color: '#1e293b'
+        }
       },
+
       tooltip: {
         trigger: 'axis',
-        formatter: (params) => `${params[0].name}<br/>NDTI: ${params[0].value}`
+        formatter: (params) =>
+          `${params[0].name}<br/>NDTI: ${params[0].value}`
       },
+
       xAxis: {
         type: 'category',
         data: graphData.map(d => d.date),
-        axisLabel: { rotate: 45, color: '#6b7280', fontSize: 10 },
-        axisLine: { lineStyle: { color: '#e5e7eb' } }
+        axisLabel: {
+          rotate: 45,
+          color: '#6b7280',
+          fontSize: 10
+        },
+        axisLine: {
+          lineStyle: { color: '#e5e7eb' }
+        }
       },
+
       yAxis: {
         type: 'value',
-        name: 'Mean Value of NDTI',
+        name: t('meanValueOfNDTI'),
         nameLocation: 'middle',
         nameGap: 55,
-        nameTextStyle: { color: '#6b7280', fontSize: 11 },
-        axisLabel: { color: '#6b7280' },
-        splitLine: { lineStyle: { color: '#e5e7eb' } },
+        nameTextStyle: {
+          color: '#6b7280',
+          fontSize: 11
+        },
+        axisLabel: {
+          color: '#6b7280'
+        },
+        splitLine: {
+          lineStyle: { color: '#e5e7eb' }
+        },
         min: -0.5,
         max: 0.5,
         interval: 0.1
       },
+
       series: [{
         name: 'NDTI',
         type: 'line',
         data: graphData.map(d => d.value),
         smooth: true,
-        lineStyle: { color: '#10b981', width: 2 },
+        lineStyle: {
+          color: '#10b981',
+          width: 2
+        },
         itemStyle: {
           color: '#10b981',
           borderColor: '#fff',
@@ -284,7 +348,11 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
         },
         areaStyle: {
           color: {
-            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
             colorStops: [
               { offset: 0, color: 'rgba(16,185,129,0.2)' },
               { offset: 1, color: 'rgba(16,185,129,0)' }
@@ -292,62 +360,121 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
           }
         }
       }],
-      grid: { left: 70, right: 30, top: 50, bottom: 80 }
+
+      grid: {
+        left: 70,
+        right: 30,
+        top: 50,
+        bottom: 80
+      }
     };
   };
 
   return (
     <div className="modal-overlay">
-      <div className="modal" style={{ width: '950px', maxWidth: '95vw', maxHeight: '90vh' }}>
+      <div
+        className="modal"
+        style={{
+          width: '950px',
+          maxWidth: '95vw',
+          maxHeight: '90vh'
+        }}
+      >
 
         {/* Header */}
         <div className="modal-head">
           <button className="btn btn-ghost btn-sm" onClick={onBack}>
             <ArrowLeft className="ic-xs" />
           </button>
+
           <h3>NDTI</h3>
+
           <button className="btn btn-ghost btn-sm" onClick={onClose}>
             <X className="ic-xs" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="modal-body" style={{ overflowY: 'auto', padding: '24px' }}>
+        <div
+          className="modal-body"
+          style={{
+            overflowY: 'auto',
+            padding: '24px'
+          }}
+        >
 
           {/* Loading */}
           {loading && (
             <div style={{ textAlign: 'center', padding: '60px' }}>
-              <div style={{ color: 'var(--text-2)' }}>Loading NDTI data...</div>
+              <div style={{ color: 'var(--text-2)' }}>
+                {t('loadingNDTIData')}
+              </div>
             </div>
           )}
 
           {/* Error */}
           {!loading && error && (
-            <div style={{ textAlign: 'center', padding: '60px', color: error === 'Data under process' ? '#f59e0b' : '#2563eb' }}>
+            <div
+              style={{
+                textAlign: 'center',
+                padding: '60px',
+                color:
+                  error === t('ndtiDataUnderProcess')
+                    ? '#f59e0b'
+                    : '#2563eb'
+              }}
+            >
               {error}
             </div>
           )}
 
           {/* No data */}
           {!loading && !error && ndtiData.length === 0 && (
-            <div style={{
-              backgroundColor: '#f3f4f6', border: '1px solid #d1d5db',
-              borderRadius: '12px', padding: '24px',
-              display: 'flex', alignItems: 'center', gap: '16px'
-            }}>
-              <div style={{
-                width: '56px', height: '56px', borderRadius: '50%',
-                backgroundColor: '#e5e7eb',
-                display: 'flex', alignItems: 'center', justifyContent: 'center'
-              }}>
+            <div
+              style={{
+                backgroundColor: '#f3f4f6',
+                border: '1px solid #d1d5db',
+                borderRadius: '12px',
+                padding: '24px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '16px'
+              }}
+            >
+              <div
+                style={{
+                  width: '56px',
+                  height: '56px',
+                  borderRadius: '50%',
+                  backgroundColor: '#e5e7eb',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
                 <Cloud size={28} color="#6b7280" />
               </div>
+
               <div>
-                <h4 style={{ fontSize: '16px', fontWeight: '600', color: '#374151', marginBottom: '4px' }}>
-                  No data due to cloud
+                <h4
+                  style={{
+                    fontSize: '16px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '4px'
+                  }}
+                >
+                  {t('noDataDueToCloud')}
                 </h4>
-                <p style={{ fontSize: '14px', color: '#6b7280', margin: 0 }}>
-                  Next NDTI data will be available by {getNextAvailableDate()}
+
+                <p
+                  style={{
+                    fontSize: '14px',
+                    color: '#6b7280',
+                    margin: 0
+                  }}
+                >
+                  {t('nextNDTIDataAvailable')} {getNextAvailableDate()}
                 </p>
               </div>
             </div>
@@ -378,6 +505,7 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
                             )
                           : new Date()
                       );
+
                       setShowCalendar(!showCalendar);
                     }}
                     style={{
@@ -415,6 +543,7 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
                     padding: 0,
                     marginLeft: '8px'
                   }}
+                  title={t('ndtiDisclaimer')}
                 >
                   <Info size={20} />
                 </button>
@@ -435,6 +564,7 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
                       zIndex: 1000
                     }}
                   >
+
                     {/* Calendar Header */}
                     <div
                       style={{
@@ -458,6 +588,7 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
                       >
                         ‹
                       </button>
+
                       <div
                         style={{
                           fontSize: '14px',
@@ -465,11 +596,12 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
                           color: '#374151'
                         }}
                       >
-                        {calendarMonth.toLocaleDateString('en-US', {
+                        {calendarMonth.toLocaleDateString(locale, {
                           month: 'long',
                           year: 'numeric'
                         })}
                       </div>
+
                       <button
                         onClick={goToNextMonth}
                         style={{
@@ -495,7 +627,10 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
                         marginBottom: '6px'
                       }}
                     >
-                      {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(day => (
+                      {(locale === 'es-ES'
+                        ? ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá']
+                        : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+                      ).map(day => (
                         <div
                           key={day}
                           style={{
@@ -524,9 +659,7 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
                           return (
                             <div
                               key={`empty-${index}`}
-                              style={{
-                                height: '27px'
-                              }}
+                              style={{ height: '27px' }}
                             />
                           );
                         }
@@ -575,29 +708,40 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
               </div>
 
               {/* Heatmap + Graph */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '20px',
-                marginBottom: '24px'
-              }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '20px',
+                  marginBottom: '24px'
+                }}
+              >
+
                 {/* Heatmap */}
-                <div style={{
-                  backgroundColor: '#f8fafc',
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center'
-                }}>
-                  <div style={{
-                    fontSize: '13px', fontWeight: '600',
-                    color: '#374151', marginBottom: '12px'
-                  }}>
-                    Normalized Difference Turbidity Index
+                <div
+                  style={{
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '12px',
+                    padding: '16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center'
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '13px',
+                      fontWeight: '600',
+                      color: '#374151',
+                      marginBottom: '12px'
+                    }}
+                  >
+                    {t('normalizedDifferenceTurbidityIndex')}
                   </div>
-                  {selectedEntry?.png?.ndti && selectedEntry.png.ndti !== 'None' ? (
+
+                  {selectedEntry?.png?.ndti &&
+                  selectedEntry.png.ndti !== 'None' ? (
                     <img
                       src={selectedEntry.png.ndti}
                       alt="NDTI Heatmap"
@@ -609,30 +753,41 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
                       }}
                     />
                   ) : (
-                    <div style={{
-                      display: 'flex', alignItems: 'center',
-                      gap: '8px', color: '#6b7280', padding: '40px'
-                    }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        color: '#6b7280',
+                        padding: '40px'
+                      }}
+                    >
                       <Cloud size={24} />
-                      <span>No image available</span>
+                      <span>{t('noImageAvailable')}</span>
                     </div>
                   )}
                 </div>
 
                 {/* Graph */}
-                <div style={{
-                  backgroundColor: '#fff',
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '12px',
-                  padding: '16px'
-                }}>
+                <div
+                  style={{
+                    backgroundColor: '#fff',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '12px',
+                    padding: '16px'
+                  }}
+                >
                   {graphLoading ? (
-                    <div style={{
-                      display: 'flex', alignItems: 'center',
-                      justifyContent: 'center', height: '280px',
-                      color: '#6b7280'
-                    }}>
-                      Loading graph...
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        height: '280px',
+                        color: '#6b7280'
+                      }}
+                    >
+                      {t('loadingGraph')}
                     </div>
                   ) : hasGraphData ? (
                     <ReactECharts
@@ -640,14 +795,21 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
                       style={{ height: '320px', width: '100%' }}
                     />
                   ) : (
-                    <div style={{
-                      display: 'flex', alignItems: 'center',
-                      justifyContent: 'center', height: '280px',
-                      color: '#6b7280', flexDirection: 'column', gap: '8px'
-                    }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        height: '280px',
+                        color: '#6b7280',
+                        flexDirection: 'column',
+                        gap: '8px'
+                      }}
+                    >
                       <Cloud size={32} color="#9ca3af" />
+
                       <span style={{ fontSize: '14px' }}>
-                        Graph data not available
+                        {t('graphDataNotAvailable')}
                       </span>
                     </div>
                   )}
@@ -655,11 +817,16 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
               </div>
 
               {/* Footer */}
-              <div style={{
-                textAlign: 'center', padding: '12px',
-                color: '#1e3a5f', fontSize: '15px', fontWeight: '500'
-              }}>
-                Next NDTI data will be available by {getNextAvailableDate()}
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: '12px',
+                  color: '#1e3a5f',
+                  fontSize: '15px',
+                  fontWeight: '500'
+                }}
+              >
+                {t('nextNDTIDataAvailable')} {getNextAvailableDate()}
               </div>
             </>
           )}
@@ -668,7 +835,7 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
 
       {/* Disclaimer Modal */}
       {showDisclaimer && (
-        <div 
+        <div
           onClick={() => setShowDisclaimer(false)}
           style={{
             position: 'fixed',
@@ -683,7 +850,7 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
             zIndex: 2000
           }}
         >
-          <div 
+          <div
             onClick={(e) => e.stopPropagation()}
             style={{
               backgroundColor: '#fff',
@@ -694,20 +861,25 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
               boxShadow: '0 6px 20px rgba(0,0,0,0.18)'
             }}
           >
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '16px'
-            }}>
-              <h4 style={{
-                fontSize: '16px',
-                fontWeight: '600',
-                color: '#374151',
-                margin: 0
-              }}>
-                NDTI Disclaimer
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: '16px'
+              }}
+            >
+              <h4
+                style={{
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  margin: 0
+                }}
+              >
+                {t('ndtiDisclaimer')}
               </h4>
+
               <button
                 onClick={() => setShowDisclaimer(false)}
                 style={{
@@ -720,19 +892,25 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
                 <X size={20} color="#6b7280" />
               </button>
             </div>
-            <p style={{
-              fontSize: '14px',
-              color: '#6b7280',
-              lineHeight: '1.6',
-              margin: '0 0 16px 0'
-            }}>
-              NDTI aims to predict the degree to which the water loses its transparency due to suspended particulates which helps in monitoring the variation of water quality throughout the season respective to the sediments such as debris and other particles present in the water bodies. NDTI data is subjected to available satellite passes and cloud free environment.
+
+            <p
+              style={{
+                fontSize: '14px',
+                color: '#6b7280',
+                lineHeight: '1.6',
+                margin: '0 0 16px 0'
+              }}
+            >
+              {t('ndtiDisclaimerDescription')}
             </p>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: '12px'
-            }}>
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: '12px'
+              }}
+            >
               <button
                 onClick={() => setShowDisclaimer(false)}
                 style={{
@@ -746,8 +924,9 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
                   cursor: 'pointer'
                 }}
               >
-                Close
+                {t('close')}
               </button>
+
               <button
                 onClick={() => setShowDisclaimer(false)}
                 style={{
@@ -761,7 +940,7 @@ export default function NDTI({ onClose, onBack, farmId, clientId }) {
                   cursor: 'pointer'
                 }}
               >
-                OK
+                {t('ok')}
               </button>
             </div>
           </div>

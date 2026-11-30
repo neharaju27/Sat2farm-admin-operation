@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { X, ArrowLeft, Cloud, Info } from 'lucide-react';
 import ReactECharts from 'echarts-for-react';
 import axios from 'axios';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
+  const { t } = useLanguage();
   const [timeSeriesData, setTimeSeriesData] = useState([]);
   const [graphData, setGraphData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -11,24 +13,26 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
   const [error, setError] = useState(null);
   const [showDisclaimer, setShowDisclaimer] = useState(false);
 
+  const locale = t('locale') === 'es' ? 'es-ES' : 'en-GB';
+
   useEffect(() => {
     if (farmId && clientId) {
       fetchTimeSeriesData();
     } else if (farmId && !clientId) {
-      setError('Data will be available soon');
+      setError(t('timeSeriesDataSoon'));
     }
   }, [farmId, clientId]);
 
   const formatDate = (timestamp) => {
     const date = new Date(timestamp);
-    return date.toLocaleDateString('en-GB', {
+    return date.toLocaleDateString(locale, {
       day: '2-digit', month: '2-digit', year: 'numeric'
     }).split('/').join('-');
   };
 
   const formatDateShort = (timestamp) => {
     const date = new Date(timestamp);
-    return date.toLocaleDateString('en-GB', {
+    return date.toLocaleDateString(locale, {
       day: '2-digit', month: '2-digit', year: 'numeric'
     }).split('/').join('-');
   };
@@ -40,9 +44,12 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
     nextSaturday.setDate(
       today.getDate() + (daysUntilSaturday === 0 ? 7 : daysUntilSaturday)
     );
-    return nextSaturday.toLocaleDateString('en-US', {
-      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-    });
+    return nextSaturday.toLocaleDateString(
+      t('locale') === 'es' ? 'es-ES' : 'en-US',
+      {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      }
+    );
   };
 
   const fetchTimeSeriesData = async () => {
@@ -57,7 +64,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
       const apiKey = keyResponse.data.api_key;
 
       // Step 2 - Fetch Time Series array
-      const response = await axios.get('https://api.sat2farm.com/water_tank/water_tank/time_series/data', {
+      const response = await axios.get(import.meta.env.VITE_TIME_SERIES_API_URL, {
         params: { key: apiKey, farmid: farmId }
       });
 
@@ -71,7 +78,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
 
     } catch (err) {
       console.error('Time Series error:', err);
-      setError('Failed to fetch Time Series data');
+      setError(t('timeSeriesFetchFailed'));
     } finally {
       setLoading(false);
     }
@@ -110,7 +117,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
 
     return {
       title: {
-        text: 'Water Tank Time Series',
+        text: t('waterTankTimeSeries'),
         left: 'center',
         top: 8,
         textStyle: {
@@ -131,7 +138,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
         formatter: (params) => {
           const point = params?.[0];
           if (!point) return '';
-          return `${point.axisValue}<br/>Time Series: <b>${point.value}</b>`;
+          return `${point.axisValue}<br/>${t('timeSeriesLabel')}: <b>${point.value}</b>`;
         }
       },
       xAxis: {
@@ -158,7 +165,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
       },
       yAxis: {
         type: 'value',
-        name: 'Mean Value of Time Series',
+        name: t('meanValueOfTimeSeries'),
         nameLocation: 'middle',
         nameGap: 55,
         nameTextStyle: {
@@ -186,7 +193,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
         interval: 200
       },
       series: [{
-        name: 'Time Series',
+        name: t('timeSeries'),
         type: 'line',
         data: graphData.map(d => d.value),
         smooth: false,
@@ -266,7 +273,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
               gap: '8px'
             }}
           >
-            Time Series
+            {t('timeSeries')}
             <button
               onClick={() => setShowDisclaimer(true)}
               style={{
@@ -310,7 +317,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
                 color: '#6b7280'
               }}
             >
-              Loading Time Series data...
+              {t('loadingTimeSeriesData')}
             </div>
           )}
 
@@ -365,7 +372,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
                     margin: '0 0 5px'
                   }}
                 >
-                  No data due to cloud
+                  {t('noDataDueToCloud')}
                 </h4>
 
                 
@@ -395,7 +402,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
                     fontSize: '14px'
                   }}
                 >
-                  Loading Time Series graph...
+                  {t('loadingTimeSeriesGraph')}
                 </div>
               ) : hasGraphData ? (
                 <ReactECharts
@@ -421,7 +428,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
                 >
                   <Cloud size={32} color="#9ca3af" />
                   <span style={{ fontSize: '14px' }}>
-                    Time Series graph data not available
+                    {t('timeSeriesGraphDataNotAvailable')}
                   </span>
                 </div>
               )}
@@ -472,7 +479,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
                 color: '#374151',
                 margin: 0
               }}>
-                Time Series Disclaimer
+                {t('timeSeriesDisclaimer')}
               </h4>
               <button
                 onClick={() => setShowDisclaimer(false)}
@@ -492,7 +499,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
               lineHeight: '1.6',
               margin: '0 0 16px 0'
             }}>
-              Time series data tracks the variation in the extent of water coverage within a waterbody over a period, serving as an indirect indicator of the percentage fluctuations in the available water in a waterbody over time.
+              {t('timeSeriesDisclaimerDescription')}
             </p>
             <div style={{
               display: 'flex',
@@ -512,7 +519,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
                   cursor: 'pointer'
                 }}
               >
-                Close
+                {t('close')}
               </button>
               <button
                 onClick={() => setShowDisclaimer(false)}
@@ -527,7 +534,7 @@ export default function TimeSeries({ onClose, onBack, farmId, clientId }) {
                   cursor: 'pointer'
                 }}
               >
-                OK
+                {t('ok')}
               </button>
             </div>
           </div>
