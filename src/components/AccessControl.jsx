@@ -7,7 +7,7 @@ export default function AccessControl({ user, currentPage, onPageChange, childre
   // List of sales users BLOCKED from accessing unlock-farm and assign-acreage
   const blockedSalesUsers = [
     'Chaturya',
-    'Priyanshu',
+    
     'Bhagwati',
     'Harshitha',
     'Shurti',
