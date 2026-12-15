@@ -22,6 +22,7 @@ import SuperAdminDashboard from "./components/SuperAdminDashboard";
 import MarketingDashboard from "./components/MarketingDashboard";
 import OperationDashboard from "./components/OperationDashboard";
 import SalesDashboard from "./components/SalesDashboard";
+import AgricultureDashboard from "./components/AgricultureDashboard";
 import AllSalesData from "./components/AllSalesData";
 import Pricing from "./components/Pricing";
 import ProspectStatsCards from "./components/ProspectStatsCards";
@@ -230,6 +231,7 @@ useEffect(() => {
     const allowedOperationsPages = ['operation-dashboard', 'monthly-acreages', 'unlock-farm', 'register', 'assign-acreages', 'lead-pipeline', 'opportunities', 'all-sales-data', 'pricing', 'green-team', 'prospect-stats', 'task-calendar', 'invoice-info', 'user-search', 'payment-approval'];
     const allowedSalesPages = ['sales-dashboard', 'sales-acreage', 'sales-clients', 'assign-acreages', 'lead-pipeline', 'unlock-farm', 'opportunities', 'pricing', 'task-calendar'];
     const allowedMarketingPages = ['marketing-dashboard'];
+    const allowedAgriculturePages = ['agriculture-dashboard'];
 
     // After refresh — restore saved page (but check if it's appropriate for user role)
     if (savedPage) {
@@ -257,6 +259,9 @@ useEffect(() => {
       } else if (role === 'marketing' && !allowedMarketingPages.includes(savedPage)) {
         setCurrentPage('marketing-dashboard');
         localStorage.setItem('currentPage', 'marketing-dashboard');
+      } else if (role === 'agriculture' && !allowedAgriculturePages.includes(savedPage)) {
+        setCurrentPage('agriculture-dashboard');
+        localStorage.setItem('currentPage', 'agriculture-dashboard');
       } else {
         // Normal page restore
         setCurrentPage(savedPage);
@@ -272,6 +277,9 @@ useEffect(() => {
     } else if (role === 'marketing') {
       setCurrentPage('marketing-dashboard');
       localStorage.setItem('currentPage', 'marketing-dashboard');
+    } else if (role === 'agriculture') {
+      setCurrentPage('agriculture-dashboard');
+      localStorage.setItem('currentPage', 'agriculture-dashboard');
     } else if (role === 'sales') {
       setCurrentPage('sales-dashboard');
       localStorage.setItem('currentPage', 'sales-dashboard');
@@ -392,6 +400,8 @@ useEffect(() => {
           return <MarketingDashboard user={userDisplay} onPageChange={handlePageChange} />;
         case 'sales-dashboard':
           return <SalesDashboard user={userDisplay} onPageChange={handlePageChange} />;
+        case 'agriculture-dashboard':
+          return <AgricultureDashboard user={userDisplay} onPageChange={handlePageChange} />;
         case 'all-sales-data':
           return <AllSalesData user={userDisplay} onPageChange={handlePageChange} />;
         case 'pricing':

@@ -13,6 +13,7 @@ export default function Sidebar({ onLogout, user, onPageChange, currentPage }) {
   const isManagerUser = userRole === 'manager' || userRole === 'admin';
   const isPartnerUser = userRole === 'partner';
   const isMarketingUser = userRole === 'marketing';
+  const isAgricultureUser = userRole === 'agriculture';
   const isTechDepartmentUser = userRole?.includes('tech') || userRole === 'tech department' || userRole === 'tech-department' || userRole === 'tech';
   const isAccountsUser = userRole === 'accounts';
 
@@ -388,6 +389,7 @@ export default function Sidebar({ onLogout, user, onPageChange, currentPage }) {
   const isManagerActive = currentPage === 'unlock-farm' || currentPage === 'register';
   const isPartnerActive = currentPage === 'super-admin-dashboard' || currentPage === 'unlock-farm' || currentPage === 'register';
   const isMarketingActive = currentPage === 'marketing-dashboard';
+  const isAgricultureActive = currentPage === 'agriculture-dashboard';
   const isSatyuktCrmActive = currentPage === 'lead-pipeline' || currentPage === 'opportunities' || currentPage === 'green-team' || currentPage === 'prospect-stats' || currentPage === 'task-calendar';
   const isAccountsActive = currentPage === 'invoice-info' || currentPage === 'payment-approval';
   
@@ -442,6 +444,14 @@ export default function Sidebar({ onLogout, user, onPageChange, currentPage }) {
       } else {
         alert('Access denied: Marketing users cannot access this page');
       }
+    } else if (isAgricultureUser) {
+      // Agriculture users can only access agriculture dashboard
+      const allowedAgriculturePages = ['agriculture-dashboard'];
+      if (allowedAgriculturePages.includes(page)) {
+        onPageChange(page);
+      } else {
+        alert('Access denied: Agriculture users cannot access this page');
+      }
     } else if (isAccountsUser) {
       // Accounts users can only access specific pages
       const allowedAccountsPages = ['invoice-info', 'payment-approval', 'opportunities'];
@@ -492,6 +502,7 @@ export default function Sidebar({ onLogout, user, onPageChange, currentPage }) {
         user?.role?.toLowerCase().includes('manager') ? 'Manager' :
         user?.role?.toLowerCase().includes('partner') ? 'Partner' :
         user?.role?.toLowerCase().includes('marketing') ? 'Marketing' :
+        user?.role?.toLowerCase().includes('agriculture') ? 'Agriculture' :
         user?.role?.toLowerCase().includes('tech') ? 'Tech Department' :
         user?.role?.toLowerCase().includes('accounts') ? 'Accounts' :
         'Operations'
@@ -865,6 +876,23 @@ export default function Sidebar({ onLogout, user, onPageChange, currentPage }) {
                 </div>
               </div>
             )}
+          </>
+        )}
+
+        {/* Agriculture Section - Only for Agriculture Users */}
+        {isAgricultureUser && (
+          <>
+            <div className="sb-section">{t('agriculture')}</div>
+            <div
+              className={`sb-item ${currentPage === 'agriculture-dashboard' ? 'active' : ''}`}
+              onClick={() => handleNavigationClick('agriculture-dashboard')}
+            >
+              <svg className="ic" viewBox="0 0 16 16" fill="none">
+                <rect x="2" y="3" width="12" height="10" rx="1" stroke="currentColor" strokeWidth="1.2" fill="none"/>
+                <path d="M5 6h6M5 8h4M5 10h2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
+              </svg>
+              Agriculture Dashboard
+            </div>
           </>
         )}
 
