@@ -3214,22 +3214,30 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                 </button>
                 {showMoreDropdown && (
                   <div style={{ position: 'absolute', top: '100%', left: 0, marginTop: '4px', background: 'white', border: '1px solid var(--border)', borderRadius: 'var(--r)', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', zIndex: 100, minWidth: '160px' }}>
-                    {selectedRows.length === 1 && (
-                      <button
-                        onClick={() => {
-                          setShowMoreDropdown(false);
-                          setShowConvertModal(true);
-                          setConvertAccountName('');
-                          setConvertWebsite('');
-                          setConvertAccountType('');
-                        }}
-                        style={{ width: '100%', padding: '10px 16px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: 'var(--text)', borderBottom: '1px solid var(--border-soft)' }}
-                        onMouseEnter={(e) => e.currentTarget.style.background = 'var(--gray-100)'}
-                        onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
-                      >
-                        Convert
-                      </button>
-                    )}
+                    {selectedRows.length === 1 && (() => {
+                      const currentUserName = getApiUserName(user);
+                      const leadId = selectedRows[0];
+                      const targetLead = leads.find(l => String(l.id) === String(leadId));
+                      const raw = targetLead?._raw || {};
+                      const leadContactOwner = targetLead?.contactOwner || raw?.owner || raw?.contact_owner || raw?.owner_name || '';
+                      const canConvert = canModifyLead(currentUserName, leadContactOwner);
+                      return canConvert ? (
+                        <button
+                          onClick={() => {
+                            setShowMoreDropdown(false);
+                            setShowConvertModal(true);
+                            setConvertAccountName('');
+                            setConvertWebsite('');
+                            setConvertAccountType('');
+                          }}
+                          style={{ width: '100%', padding: '10px 16px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: 'var(--text)', borderBottom: '1px solid var(--border-soft)' }}
+                          onMouseEnter={(e) => e.currentTarget.style.background = 'var(--gray-100)'}
+                          onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+                        >
+                          Convert
+                        </button>
+                      ) : null;
+                    })()}
                     <button
                       onClick={() => {
                         setShowMoreDropdown(false);
@@ -6591,26 +6599,35 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                   Lead Information
                 </h2>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <button
-                    onClick={() => {
-                      setShowConvertModal(true);
-                      setConvertAccountName('');
-                      setConvertWebsite('');
-                      setConvertAccountType('');
-                    }}
-                    style={{
-                      padding: '8px 16px',
-                      background: 'var(--green-600)',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: 'var(--r)',
-                      cursor: 'pointer',
-                      fontSize: '14px',
-                      fontWeight: '500'
-                    }}
-                  >
-                    Convert
-                  </button>
+                  {(() => {
+                    const currentUserName = getApiUserName(user);
+                    const targetLead = selectedUser || selectedLead;
+                    const raw = targetLead?._raw || {};
+                    const leadContactOwner = targetLead?.contactOwner || raw?.owner || raw?.contact_owner || raw?.owner_name || '';
+                    const canConvert = canModifyLead(currentUserName, leadContactOwner);
+                    return canConvert ? (
+                      <button
+                        onClick={() => {
+                          setShowConvertModal(true);
+                          setConvertAccountName('');
+                          setConvertWebsite('');
+                          setConvertAccountType('');
+                        }}
+                        style={{
+                          padding: '8px 16px',
+                          background: 'var(--green-600)',
+                          color: 'white',
+                          border: 'none',
+                          borderRadius: 'var(--r)',
+                          cursor: 'pointer',
+                          fontSize: '14px',
+                          fontWeight: '500'
+                        }}
+                      >
+                        Convert
+                      </button>
+                    ) : null;
+                  })()}
                   <button
                     onClick={() => {
                       setShowUserModal(false);
@@ -9382,6 +9399,15 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                     const leadId = selectedRows.length === 1 ? selectedRows[0] : (selectedLead?.id || selectedUser?.id);
                     if (!leadId) {
                       toast.error('No lead selected');
+                      return;
+                    }
+
+                    // Check if user can convert this lead based on contact owner
+                    const targetLead = leads.find(l => String(l.id) === String(leadId)) || selectedLead || selectedUser;
+                    const raw = targetLead?._raw || {};
+                    const leadContactOwner = targetLead?.contactOwner || raw?.owner || raw?.contact_owner || raw?.owner_name || '';
+                    if (!canModifyLead(currentUserName, leadContactOwner)) {
+                      toast.error('You can only convert leads where you are the contact owner');
                       return;
                     }
 
