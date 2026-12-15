@@ -4,6 +4,7 @@ import { Search, Filter, Plus, Edit, Trash2, Eye, Phone, Mail, Calendar, MapPin,
 import toast from 'react-hot-toast';
 import satyuktLogo from '../assets/satyukt.webp';
 import LeadTaskStatusIcon, { updateLeadTaskCache } from './LeadTaskStatusIcon';
+import { hasOperationViewAccess, isRestrictedToOwnLeads, filterContactOwnerOptions, canModifyLead } from '../utils/accessControl';
 
 // Satyukt Full Page Loading Component (Matching User Mockup)
 const SatyuktLoader = ({ message, subtitle }) => (
@@ -1050,10 +1051,15 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
           untouchedProp = selectedProperties.find(p => p.property === 'untouched_records');
         }
 
+        // Check if user has operation view access and is applying contact_owner filter - if so, use operation user to view operation-accessible data
+        const hasContactOwnerFilter = (typeof contactOwnerFilter !== 'undefined' && contactOwnerFilter) ||
+          (isFilterApplied && typeof selectedProperties !== 'undefined' && selectedProperties.some(p => p.property === 'contact_owner' && p.value));
+        const effectiveUserName = (hasOperationViewAccess(currentUserName) && hasContactOwnerFilter) ? 'operation' : currentUserName;
+
         // Helper to build common query parameters for filter and untouched endpoints
         const buildCommonFilterParams = (baseParams = {}) => {
           const params = new URLSearchParams({
-            user: currentUserName,
+            user: effectiveUserName,
             offset: fetchOffset.toString(),
             limit: fetchLimit.toString(),
             ...baseParams
@@ -1139,7 +1145,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
         // 2. If searching, call dedicated search endpoint: /business/leads/search?user=...&query=...&limit=...&offset=...
         if ((!response || !response.ok) && isSearching && searchApiUrl) {
           try {
-            const searchUrl = `${searchApiUrl}?user=${encodeURIComponent(currentUserName)}&query=${encodeURIComponent(searchTerm.trim())}&limit=${fetchLimit}&offset=${fetchOffset}`;
+            const searchUrl = `${searchApiUrl}?user=${encodeURIComponent(effectiveUserName)}&query=${encodeURIComponent(searchTerm.trim())}&limit=${fetchLimit}&offset=${fetchOffset}`;
             console.log('Lead search URL:', searchUrl);
             response = await fetch(searchUrl);
           } catch (searchErr) {
@@ -1160,7 +1166,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
 
         // 3. Fallback to main leads URL
         if (!response || !response.ok) {
-          url = `${import.meta.env.VITE_LEADS_API_URL}?user=${encodeURIComponent(currentUserName)}&offset=${fetchOffset}&limit=${fetchLimit}`;
+          url = `${import.meta.env.VITE_LEADS_API_URL}?user=${encodeURIComponent(effectiveUserName)}&offset=${fetchOffset}&limit=${fetchLimit}`;
           response = await fetch(url);
         }
 
@@ -1427,7 +1433,21 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
   };
 
   const getContactOwnerOptions = () => {
-    return predefinedContactOwners || [];
+    const options = predefinedContactOwners || [];
+    const currentUserName = getApiUserName(user);
+    return filterContactOwnerOptions(options, currentUserName);
+  };
+
+  // Get unique values for filter dropdown, with user-specific filtering for contact_owner
+  const getFilteredUniqueValues = (property) => {
+    const values = uniqueValuesMap[property] || [];
+    const currentUserName = getApiUserName(user);
+
+    // Hide specified options for specific users in contact_owner filter
+    if (property === 'contact_owner' || property === 'owner') {
+      return filterContactOwnerOptions(values, currentUserName);
+    }
+    return values;
   };
 
   const getUniqueContactOwners = () => {
@@ -1482,9 +1502,18 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
       return;
     }
 
+    // Check if user can add note to this lead
+    const currentUserName = getApiUserName(user);
+    const targetLead = leads.find(l => String(l.id) === String(selectedUser.id)) || selectedUser;
+    const raw = targetLead._raw || {};
+    const leadContactOwner = targetLead.contactOwner || raw.owner || raw.contact_owner || raw.owner_name || '';
+    if (!canModifyLead(currentUserName, leadContactOwner)) {
+      toast.error('You can only add notes to leads where you are the contact owner');
+      return;
+    }
+
     isAddingNoteRef.current = true;
     setAddingNote(true);
-    const currentUserName = getApiUserName(user);
     const url = import.meta.env.VITE_LEAD_ACTIVITY_API_URL;
 
     try {
@@ -1538,9 +1567,20 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
       return;
     }
 
+    // Check if user can update note on this lead
+    const currentUserName = getApiUserName(user);
+    if (selectedUser) {
+      const targetLead = leads.find(l => String(l.id) === String(selectedUser.id)) || selectedUser;
+      const raw = targetLead._raw || {};
+      const leadContactOwner = targetLead.contactOwner || raw.owner || raw.contact_owner || raw.owner_name || '';
+      if (!canModifyLead(currentUserName, leadContactOwner)) {
+        toast.error('You can only update notes on leads where you are the contact owner');
+        return;
+      }
+    }
+
     updatingNoteIdRef.current = noteId;
     setUpdatingNoteId(noteId);
-    const currentUserName = getApiUserName(user);
     const activityApiUrl = import.meta.env.VITE_LEAD_ACTIVITY_API_URL;
 
     try {
@@ -1644,9 +1684,18 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
       return;
     }
 
+    // Check if user can add task to this lead
+    const currentUserName = getApiUserName(user);
+    const targetLead = leads.find(l => String(l.id) === String(selectedUser.id)) || selectedUser;
+    const raw = targetLead._raw || {};
+    const leadContactOwner = targetLead.contactOwner || raw.owner || raw.contact_owner || raw.owner_name || '';
+    if (!canModifyLead(currentUserName, leadContactOwner)) {
+      toast.error('You can only add tasks to leads where you are the contact owner');
+      return;
+    }
+
     isAddingTaskRef.current = true;
     setAddingTask(true);
-    const currentUserName = getApiUserName(user);
     const url = import.meta.env.VITE_LEAD_ACTIVITY_API_URL;
 
     try {
@@ -1743,9 +1792,20 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
       return;
     }
 
+    // Check if user can update task on this lead
+    const currentUserName = getApiUserName(user);
+    if (selectedUser) {
+      const targetLead = leads.find(l => String(l.id) === String(selectedUser.id)) || selectedUser;
+      const raw = targetLead._raw || {};
+      const leadContactOwner = targetLead.contactOwner || raw.owner || raw.contact_owner || raw.owner_name || '';
+      if (!canModifyLead(currentUserName, leadContactOwner)) {
+        toast.error('You can only update tasks on leads where you are the contact owner');
+        return;
+      }
+    }
+
     isUpdatingTaskRef.current = true;
     setAddingTask(true);
-    const currentUserName = getApiUserName(user);
     const url = import.meta.env.VITE_LEAD_ACTIVITY_API_URL;
 
     try {
@@ -1895,13 +1955,25 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
 
   const handleDeleteActivity = async (activityId) => {
     if (deletingActivityIdRef.current === activityId || deletingActivityId === activityId) return;
+
+    // Check if user can delete activity on this lead
+    const currentUserName = getApiUserName(user);
+    if (selectedUser) {
+      const targetLead = leads.find(l => String(l.id) === String(selectedUser.id)) || selectedUser;
+      const raw = targetLead._raw || {};
+      const leadContactOwner = targetLead.contactOwner || raw.owner || raw.contact_owner || raw.owner_name || '';
+      if (!canModifyLead(currentUserName, leadContactOwner)) {
+        toast.error('You can only delete activities on leads where you are the contact owner');
+        return;
+      }
+    }
+
     if (!window.confirm('Are you sure you want to delete this activity?')) return;
 
     deletingActivityIdRef.current = activityId;
     setDeletingActivityId(activityId);
 
     try {
-      const currentUserName = getApiUserName(user);
       const url = `${import.meta.env.VITE_LEAD_ACTIVITY_API_URL}?id=${activityId}&user=${encodeURIComponent(currentUserName)}`;
 
       const response = await fetch(url, {
@@ -2190,6 +2262,15 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
           (selectedLead && String(selectedLead.id) === String(leadId) ? selectedLead : {}));
       const raw = targetLead._raw || {};
 
+      // Check if user can modify this lead
+      const leadContactOwner = targetLead.contactOwner || raw.owner || raw.contact_owner || raw.owner_name || '';
+      if (!canModifyLead(currentUserName, leadContactOwner)) {
+        toast.dismiss('field-update');
+        toast.error('You can only edit leads where you are the contact owner');
+        pendingFieldUpdatesRef.current.delete(updateKey);
+        return;
+      }
+
       if (fieldName === 'city') {
         url = `${import.meta.env.VITE_UPDATE_CITY_API_URL}?id=${leadId}&city=${encodeURIComponent(newValue)}&user=${encodeURIComponent(currentUserName)}`;
         successMessage = `City updated to ${newValue} successfully!`;
@@ -2369,6 +2450,18 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
   const handleDeleteLead = async (leadId) => {
     if (deletingLeadIdRef.current === leadId || deletingLeadId === leadId) return;
 
+    // Check if user can delete this lead
+    const currentUserName = getApiUserName(user);
+    const targetLead = leads.find(l => String(l.id) === String(leadId)) ||
+      (selectedUser && String(selectedUser.id) === String(leadId) ? selectedUser :
+        (selectedLead && String(selectedLead.id) === String(leadId) ? selectedLead : {}));
+    const raw = targetLead._raw || {};
+    const leadContactOwner = targetLead.contactOwner || raw.owner || raw.contact_owner || raw.owner_name || '';
+    if (!canModifyLead(currentUserName, leadContactOwner)) {
+      alert('You can only delete leads where you are the contact owner');
+      return;
+    }
+
     // Confirm deletion
     const confirmDelete = window.confirm('Are you sure you want to delete this lead? This action cannot be undone.');
     if (!confirmDelete) {
@@ -2379,7 +2472,6 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
     setDeletingLeadId(leadId);
 
     try {
-      const currentUserName = getApiUserName(user);
       const url = `${import.meta.env.VITE_DELETE_LEAD_API_URL}?id=${leadId}&user=${encodeURIComponent(currentUserName)}`;
 
       const response = await fetch(url, {
@@ -2647,6 +2739,18 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
     toast.loading('Adding lead...', { id: 'create-lead' });
 
     try {
+      const currentUserName = getApiUserName(user);
+
+      // Check if user can create lead with this contact owner
+      const leadContactOwner = leadData.owner || leadData.contact_owner || leadData.contactOwner || '';
+      if (!canModifyLead(currentUserName, leadContactOwner)) {
+        toast.dismiss('create-lead');
+        toast.error('You can only create leads where you are the contact owner');
+        isCreatingLeadRef.current = false;
+        setIsCreatingLead(false);
+        return;
+      }
+
       const url = `${import.meta.env.VITE_CREATE_LEAD_API_URL}`;
 
 
@@ -2790,7 +2894,11 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
     try {
       setLoading(true);
       const currentUserName = getApiUserName(user);
-      const response = await fetch(`${import.meta.env.VITE_LEADS_API_URL}?user=${encodeURIComponent(currentUserName)}&offset=${offset}&limit=${limit}`);
+      // Check if user has operation view access and is applying contact_owner filter - if so, use operation user to view operation-accessible data
+      const hasContactOwnerFilter = (typeof contactOwnerFilter !== 'undefined' && contactOwnerFilter) ||
+        (isFilterApplied && typeof selectedProperties !== 'undefined' && selectedProperties.some(p => p.property === 'contact_owner' && p.value));
+      const effectiveUserName = (hasOperationViewAccess(currentUserName) && hasContactOwnerFilter) ? 'operation' : currentUserName;
+      const response = await fetch(`${import.meta.env.VITE_LEADS_API_URL}?user=${encodeURIComponent(effectiveUserName)}&offset=${offset}&limit=${limit}`);
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -4204,7 +4312,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                                     overflowY: 'auto',
                                     marginTop: '4px'
                                   }}>
-                                    {getUniqueValues(prop.property)
+                                    {getFilteredUniqueValues(prop.property)
                                       .filter(owner => !prop.searchTerm || owner.toLowerCase().includes(prop.searchTerm.toLowerCase()))
                                       .map(owner => (
                                         <div

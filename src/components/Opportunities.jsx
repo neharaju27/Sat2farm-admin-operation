@@ -8,6 +8,7 @@ import AccountMultiSelect from './filter/AccountMultiSelect';
 import satyuktLogo from '../assets/satyukt.webp';
 import axios from 'axios';
 import AccountTaskStatusIcon, { updateAccountTaskCache } from './AccountTaskStatusIcon';
+import { hasOperationViewAccess, isRestrictedToOwnLeads, filterContactOwnerOptions, canModifyLead } from '../utils/accessControl';
 
 const GREEN_TEAM_POST_ASSIGNMENT_URL = import.meta.env.VITE_GREEN_TEAM_POST_ASSIGNMENT_URL;
 
@@ -810,6 +811,12 @@ export default function Opportunities({ onPageChange, user: propUser }) {
       setLoading(true);
       const currentUserName = getApiUserName(user);
 
+      // Check if user has operation view access and is applying contact_owner filter
+      // Check selectedProperties (opportunities filters) not selectedSalesProperties (deals filters)
+      const hasContactOwnerFilter = (typeof contactOwnerFilter !== 'undefined' && contactOwnerFilter) ||
+        (isFilterApplied && typeof selectedProperties !== 'undefined' && selectedProperties.some(p => p.property === 'contact_owner' && p.value));
+      const effectiveUserName = (hasOperationViewAccess(currentUserName) && hasContactOwnerFilter) ? 'operation' : currentUserName;
+
       const apiUrl = import.meta.env.VITE_ACCOUNTS_API_URL;
       if (!apiUrl) {
 
@@ -821,7 +828,7 @@ export default function Opportunities({ onPageChange, user: propUser }) {
 
       const currentLimit = itemsPerPage || 10;
       const currentOffset = ((currentPage || 1) - 1) * currentLimit;
-      let response = await fetch(`${apiUrl}?user=${encodeURIComponent(currentUserName)}&offset=${currentOffset}&limit=${currentLimit}`);
+      let response = await fetch(`${apiUrl}?user=${encodeURIComponent(effectiveUserName)}&offset=${currentOffset}&limit=${currentLimit}`);
 
       if (response.status === 500 || !response.ok) {
         const fallbackRes = await fetch(`${apiUrl}?user=${encodeURIComponent(currentUserName)}`);
@@ -1765,7 +1772,9 @@ export default function Opportunities({ onPageChange, user: propUser }) {
   };
 
   const getContactOwnerOptions = () => {
-    return predefinedContactOwners || [];
+    const options = predefinedContactOwners || [];
+    const currentUserName = getApiUserName(user);
+    return filterContactOwnerOptions(options, currentUserName);
   };
 
   // Helper to construct query parameter keys with _is, _is_not, or _contains suffixes
@@ -2157,6 +2166,10 @@ export default function Opportunities({ onPageChange, user: propUser }) {
       const currentOffset = ((currentPage || 1) - 1) * currentLimit;
       const currentUserName = getApiUserName(user);
 
+      // Check if user has operation view access and is applying contact_owner filter
+      const hasContactOwnerFilter = (isFilterApplied && selectedProperties && selectedProperties.some(p => p.property === 'contact_owner' && p.value));
+      const effectiveUserName = (hasOperationViewAccess(currentUserName) && hasContactOwnerFilter) ? 'operation' : currentUserName;
+
       const isSearching = (searchTerm && searchTerm.trim() !== '');
       const fetchLimit = currentLimit;
       const fetchOffset = currentOffset;
@@ -2180,7 +2193,7 @@ export default function Opportunities({ onPageChange, user: propUser }) {
         if (isSearching && searchApiUrl) {
           try {
             lastFetchedUrlRef.current = ''; // Clear URL cache to prevent stale data after search is cleared
-            const searchUrl = `${searchApiUrl}?user=${encodeURIComponent(currentUserName)}&type=account&query=${encodeURIComponent(searchTerm.trim())}&offset=${fetchOffset}&limit=${fetchLimit}`;
+            const searchUrl = `${searchApiUrl}?user=${encodeURIComponent(effectiveUserName)}&type=account&query=${encodeURIComponent(searchTerm.trim())}&offset=${fetchOffset}&limit=${fetchLimit}`;
             response = await fetch(searchUrl);
             if (response && response.ok) {
               serverSearched = true;
@@ -2193,7 +2206,7 @@ export default function Opportunities({ onPageChange, user: propUser }) {
         // 2. If not searching or search failed, call filter API if filters active
         if ((!response || !response.ok) && hasActiveFilter && filterApiUrl) {
           const params = new URLSearchParams({
-            user: currentUserName,
+            user: effectiveUserName,
             offset: fetchOffset.toString(),
             limit: fetchLimit.toString()
           });
@@ -2283,7 +2296,7 @@ export default function Opportunities({ onPageChange, user: propUser }) {
         if (!response || !response.ok) {
           if (accountsApiUrl) {
             const params = new URLSearchParams({
-              user: currentUserName,
+              user: effectiveUserName,
               offset: fetchOffset.toString(),
               limit: fetchLimit.toString()
             });
@@ -2297,7 +2310,7 @@ export default function Opportunities({ onPageChange, user: propUser }) {
             }
             response = await fetch(accountReqUrl);
             if (!response || response.status === 500 || !response.ok) {
-              const fallbackRes = await fetch(`${accountsApiUrl}?user=${encodeURIComponent(currentUserName)}`);
+              const fallbackRes = await fetch(`${accountsApiUrl}?user=${encodeURIComponent(effectiveUserName)}`);
               if (fallbackRes.ok) {
                 response = fallbackRes;
               }
@@ -2828,7 +2841,11 @@ export default function Opportunities({ onPageChange, user: propUser }) {
       }
 
       const currentUser = getApiUserName(user);
-      let url = `${apiUrl}?user=${encodeURIComponent(currentUser)}`;
+      // Only use operation username when deal_owner filter is specifically applied with a value
+      const hasDealOwnerFilter = selectedSalesProperties && selectedSalesProperties.some(p => p.property === 'deal_owner' && p.value && p.value.trim() !== '');
+      const effectiveUserName = (hasOperationViewAccess(currentUser) && hasDealOwnerFilter) ? 'operation' : currentUser;
+      
+      let url = `${apiUrl}?user=${encodeURIComponent(effectiveUserName)}`;
       const urlParams = [];
 
       if (searchTerm && searchTerm.trim()) {
@@ -3324,7 +3341,9 @@ export default function Opportunities({ onPageChange, user: propUser }) {
 
   // â”€â”€ Helper: get all available owners combining predefined & dynamic loaded data â”€â”€
   const getAllAvailableOwners = () => {
-    return predefinedContactOwners || [];
+    const options = predefinedContactOwners || [];
+    const currentUserName = getApiUserName(user);
+    return filterContactOwnerOptions(options, currentUserName);
   };
 
   // â”€â”€ Helper: unique contact owners â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -3371,8 +3390,16 @@ export default function Opportunities({ onPageChange, user: propUser }) {
       return;
     }
 
-    setAddingNote(true);
+    // Check if user can add note to this opportunity
     const currentUserName = getApiUserName(user);
+    const targetOpp = opportunities.find(o => String(o.id) === String(selectedUser.id)) || selectedUser;
+    const oppContactOwner = targetOpp.contactOwner || targetOpp.owner || targetOpp.contact_owner || targetOpp.owner_name || '';
+    if (!canModifyLead(currentUserName, oppContactOwner)) {
+      toast.error('You can only add notes to opportunities where you are the contact owner');
+      return;
+    }
+
+    setAddingNote(true);
     const url = import.meta.env.VITE_LEAD_ACTIVITY_API_URL;
 
     try {
@@ -3420,7 +3447,17 @@ export default function Opportunities({ onPageChange, user: propUser }) {
       return;
     }
 
+    // Check if user can update note on this opportunity
     const currentUserName = getApiUserName(user);
+    if (selectedUser) {
+      const targetOpp = opportunities.find(o => String(o.id) === String(selectedUser.id)) || selectedUser;
+      const oppContactOwner = targetOpp.contactOwner || targetOpp.owner || targetOpp.contact_owner || targetOpp.owner_name || '';
+      if (!canModifyLead(currentUserName, oppContactOwner)) {
+        toast.error('You can only update notes on opportunities where you are the contact owner');
+        return;
+      }
+    }
+
     const activityApiUrl = import.meta.env.VITE_LEAD_ACTIVITY_API_URL;
 
     try {
@@ -3472,7 +3509,11 @@ export default function Opportunities({ onPageChange, user: propUser }) {
       }
 
       const currentUser = getApiUserName(user);
-      const response = await fetch(`${apiUrl}?user=${encodeURIComponent(currentUser)}&deal_stage=${encodeURIComponent(stage)}&offset=${stageOffset}&limit=${stageLimit}`);
+      // Only use operation username when deal_owner filter is specifically applied with a value
+      const hasDealOwnerFilter = selectedSalesProperties && selectedSalesProperties.some(p => p.property === 'deal_owner' && p.value && p.value.trim() !== '');
+      const effectiveUserName = (hasOperationViewAccess(currentUser) && hasDealOwnerFilter) ? 'operation' : currentUser;
+      
+      const response = await fetch(`${apiUrl}?user=${encodeURIComponent(effectiveUserName)}&deal_stage=${encodeURIComponent(stage)}&offset=${stageOffset}&limit=${stageLimit}`);
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -3565,9 +3606,10 @@ export default function Opportunities({ onPageChange, user: propUser }) {
       applySalesFilters();
     } else {
       setSalesFiltersApplied(false);
+      // Force re-fetch when filters are cleared to ensure we get Aymen's data
       fetchAllKanbanDeals();
     }
-  }, [viewMode, searchTerm, newThisWeekFilter, refreshKey]);
+  }, [viewMode, searchTerm, newThisWeekFilter, refreshKey, salesFiltersApplied, selectedSalesProperties]);
 
   // Infinite scroll: fetch next batch of 50 deals for a specific stage when user scrolls near column bottom
   const handleLoadMoreStageDeals = async (stage) => {
@@ -3664,8 +3706,16 @@ export default function Opportunities({ onPageChange, user: propUser }) {
       return;
     }
 
-    setAddingTask(true);
+    // Check if user can add task to this opportunity
     const currentUserName = getApiUserName(user);
+    const targetOpp = opportunities.find(o => String(o.id) === String(selectedUser.id)) || selectedUser;
+    const oppContactOwner = targetOpp.contactOwner || targetOpp.owner || targetOpp.contact_owner || targetOpp.owner_name || '';
+    if (!canModifyLead(currentUserName, oppContactOwner)) {
+      toast.error('You can only add tasks to opportunities where you are the contact owner');
+      return;
+    }
+
+    setAddingTask(true);
     const url = import.meta.env.VITE_LEAD_ACTIVITY_API_URL;
 
     try {
@@ -3752,8 +3802,18 @@ export default function Opportunities({ onPageChange, user: propUser }) {
       return;
     }
 
-    setAddingTask(true);
+    // Check if user can update task on this opportunity
     const currentUserName = getApiUserName(user);
+    if (selectedUser) {
+      const targetOpp = opportunities.find(o => String(o.id) === String(selectedUser.id)) || selectedUser;
+      const oppContactOwner = targetOpp.contactOwner || targetOpp.owner || targetOpp.contact_owner || targetOpp.owner_name || '';
+      if (!canModifyLead(currentUserName, oppContactOwner)) {
+        toast.error('You can only update tasks on opportunities where you are the contact owner');
+        return;
+      }
+    }
+
+    setAddingTask(true);
     const url = import.meta.env.VITE_LEAD_ACTIVITY_API_URL;
 
     try {
@@ -3812,9 +3872,19 @@ export default function Opportunities({ onPageChange, user: propUser }) {
 
   // Delete activity (note or task) using API
   const handleDeleteActivity = async (activityId) => {
+    // Check if user can delete activity on this opportunity
+    const currentUserName = getApiUserName(user);
+    if (selectedUser) {
+      const targetOpp = opportunities.find(o => String(o.id) === String(selectedUser.id)) || selectedUser;
+      const oppContactOwner = targetOpp.contactOwner || targetOpp.owner || targetOpp.contact_owner || targetOpp.owner_name || '';
+      if (!canModifyLead(currentUserName, oppContactOwner)) {
+        toast.error('You can only delete activities on opportunities where you are the contact owner');
+        return;
+      }
+    }
+
     if (!window.confirm('Are you sure you want to delete this activity?')) return;
     try {
-      const currentUserName = getApiUserName(user);
       const url = `${import.meta.env.VITE_LEAD_ACTIVITY_API_URL}?id=${activityId}&user=${encodeURIComponent(currentUserName)}`;
 
       const response = await fetch(url, {
@@ -5108,6 +5178,15 @@ export default function Opportunities({ onPageChange, user: propUser }) {
         if (!response.ok) {
           const errorText = await response.text();
           console.error('HTTP Error:', errorText);
+          
+          // Check for 403 access denied error
+          if (response.status === 403) {
+            toast.dismiss('deal-update-toast');
+            toast.error('Access denied: You do not have permission to update this deal');
+            setIsUpdatingDeal(false);
+            return;
+          }
+          
           throw new Error(`HTTP error! status: ${response.status}`);
         }
 
@@ -5732,11 +5811,21 @@ export default function Opportunities({ onPageChange, user: propUser }) {
       toast.error('Phone Number is a mandatory field');
       return;
     }
+
+    // Check if user can modify this opportunity
+    const currentUserName = getApiUserName(user);
+    const targetOpp = opportunities.find(o => String(o.id) === String(leadId)) ||
+      (selectedUser && String(selectedUser.id) === String(leadId) ? selectedUser : {});
+    const oppContactOwner = targetOpp.contactOwner || targetOpp.owner || targetOpp.contact_owner || targetOpp.owner_name || '';
+    if (!canModifyLead(currentUserName, oppContactOwner)) {
+      toast.error('You can only edit opportunities where you are the contact owner');
+      return;
+    }
+
     // Show updating message
     toast.loading('Updating...', { id: 'field-update' });
 
     try {
-      const currentUserName = getApiUserName(user);
       const primaryUrl = import.meta.env.VITE_UPDATE_ACCOUNT_API_URL;
 
       const accountPayload = {
@@ -5803,6 +5892,16 @@ export default function Opportunities({ onPageChange, user: propUser }) {
   };
 
   const handleDeleteOpportunity = async (leadId) => {
+    // Check if user can delete this opportunity
+    const currentUserName = getApiUserName(user);
+    const targetOpp = opportunities.find(o => String(o.id) === String(leadId)) ||
+      (selectedUser && String(selectedUser.id) === String(leadId) ? selectedUser : {});
+    const oppContactOwner = targetOpp.contactOwner || targetOpp.owner || targetOpp.contact_owner || targetOpp.owner_name || '';
+    if (!canModifyLead(currentUserName, oppContactOwner)) {
+      alert('You can only delete opportunities where you are the contact owner');
+      return;
+    }
+
     const confirmDelete = window.confirm('Are you sure you want to delete this opportunity? This action cannot be undone.');
     if (!confirmDelete) return;
     try {
