@@ -10387,10 +10387,18 @@ export default function Opportunities({ onPageChange, user: propUser }) {
                       {activeModalTab === 'pipelines' && (
                         <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '8px', padding: '16px', overflow: 'hidden' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid var(--border)' }}>
-                            <button onClick={() => setShowCreateDealModal(true)}
-                              style={{ backgroundColor: 'var(--green-600)', color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 12px', fontSize: '12px', fontWeight: '500', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <Plus size={14} /> Deal
-                            </button>
+                            {(() => {
+                              const currentUserName = getApiUserName(user);
+                              const targetOpp = opportunities.find(o => String(o.id) === String(selectedUser?.id)) || selectedUser;
+                              const oppContactOwner = targetOpp?.contactOwner || targetOpp?.owner || targetOpp?.contact_owner || targetOpp?.owner_name || '';
+                              const canAddDeal = canModifyLead(currentUserName, oppContactOwner);
+                              return canAddDeal ? (
+                                <button onClick={() => setShowCreateDealModal(true)}
+                                  style={{ backgroundColor: 'var(--green-600)', color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 12px', fontSize: '12px', fontWeight: '500', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                  <Plus size={14} /> Deal
+                                </button>
+                              ) : null;
+                            })()}
                           </div>
                           <div style={{ overflowX: 'auto', width: '100%' }}>
                             <table style={{ width: '100%', minWidth: '450px', borderCollapse: 'separate', borderSpacing: '0', fontSize: '13px' }}>
@@ -10566,12 +10574,20 @@ export default function Opportunities({ onPageChange, user: propUser }) {
                         toast.error('Deals cannot be created directly with Invoice or Paid stage. Please choose another stage.');
                         return;
                       }
+
+                      // Check if user can add deal to this opportunity based on contact owner
+                      const currentUserName = getApiUserName(user);
+                      const targetOpp = opportunities.find(o => String(o.id) === String(selectedUser?.id)) || selectedUser;
+                      const oppContactOwner = targetOpp?.contactOwner || targetOpp?.owner || targetOpp?.contact_owner || targetOpp?.owner_name || '';
+                      if (!canModifyLead(currentUserName, oppContactOwner)) {
+                        toast.error('You can only add deals to opportunities where you are the contact owner');
+                        return;
+                      }
+
                       if (dealName && dealClosingDate && dealStage && dealType) {
                         setIsCreatingDeal(true);
                         try {
                           toast.loading('Creating deal...');
-
-                          const currentUserName = getApiUserName(user);
                           const apiUrl = import.meta.env.VITE_CREATE_DEAL_API_URL;
 
                           if (!apiUrl) {
