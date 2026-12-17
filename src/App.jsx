@@ -571,6 +571,7 @@ useEffect(() => {
           },
           error: {
             duration: 6000,
+            closeButton: true,
             style: {
               background: '#fef2f2',
               color: '#991b1b',

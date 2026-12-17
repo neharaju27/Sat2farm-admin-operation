@@ -120,6 +120,8 @@ export default function TaskCalendar() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [ownerFilter, setOwnerFilter] = useState('all');
+  const [taskNameFilter, setTaskNameFilter] = useState('');
+  const [taskNameOptions, setTaskNameOptions] = useState([]);
   const [contactOwnerOptions, setContactOwnerOptions] = useState([]);
   const [createdTimeFilter, setCreatedTimeFilter] = useState('all');
   const [createdTimeDate, setCreatedTimeDate] = useState('');
@@ -150,29 +152,60 @@ export default function TaskCalendar() {
     }
   }, []);
 
+  // Fetch task name options from API
+  const fetchTaskNameOptions = useCallback(async () => {
+    try {
+      const taskCalendarApiUrl = import.meta.env.VITE_TASK_CALENDAR_API_URL;
+      const apiUrl = `${taskCalendarApiUrl}?role=ops&task_name`;
+      
+      const response = await fetch(apiUrl);
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      const result = await response.json();
+      
+      if (result.success && result.data) {
+        // Data is already an array of task names
+        const taskNames = Array.isArray(result.data) ? result.data : [];
+        setTaskNameOptions(taskNames.sort());
+      }
+    } catch (error) {
+      console.error('Error fetching task name options:', error);
+    }
+  }, []);
+
   // Fetch all tasks from the API
-  const fetchAllTasks = useCallback(async (filters = {}) => {
+  const fetchAllTasks = useCallback(async (filters = {}, month = null, year = null) => {
     try {
       setLoading(true);
-      const calendarApiUrl = import.meta.env.VITE_CALENDAR_API_URL;
-      
-      // Build API URL based on user role
-      let apiUrl = `${calendarApiUrl}?role=${userRole}`;
-      
+      const taskCalendarApiUrl = import.meta.env.VITE_TASK_CALENDAR_API_URL;
+
+      // Use provided month/year or fall back to currentDate
+      const targetDate = month && year ? new Date(year, month - 1, 1) : currentDate;
+      const monthName = targetDate.toLocaleDateString('en-US', { month: 'long' });
+      const yearNum = targetDate.getFullYear();
+
+      // Build API URL based on user role with month and year
+      let apiUrl = `${taskCalendarApiUrl}?role=${userRole}&month=${encodeURIComponent(monthName)}&year=${yearNum}`;
+
       if (isSalesUser) {
         // Sales users need user parameter
         apiUrl += `&user=${encodeURIComponent(currentUserName)}`;
       }
-      
+
       // Add filter parameters
       if (filters.contact_owner && filters.contact_owner !== 'all') {
-        apiUrl += `&contact_owner=${encodeURIComponent(filters.contact_owner)}`;
+        apiUrl += `&task_owner=${encodeURIComponent(filters.contact_owner)}`;
       }
-      
+
       if (filters.status && filters.status !== 'all' && filters.status !== 'overdue') {
         apiUrl += `&status=${encodeURIComponent(filters.status)}`;
       }
-      
+
+      if (filters.task_name && filters.task_name.trim() !== '') {
+        apiUrl += `&task_name=${encodeURIComponent(filters.task_name.trim())}`;
+      }
+
       // Created time filters
       if (filters.createdTimeFilter && filters.createdTimeFilter !== 'all') {
         if (filters.createdTimeFilter === 'on' && filters.createdTimeDate) {
@@ -185,18 +218,28 @@ export default function TaskCalendar() {
           apiUrl += `&created_time_between=${encodeURIComponent(filters.createdTimeStartDate)},${encodeURIComponent(filters.createdTimeEndDate)}`;
         }
       }
-      
+
       const response = await fetch(apiUrl);
+
+      const result = await response.json();
+
+      // Check for API error message
+      if (result.success === false && result.message) {
+        toast.dismiss();
+        const toastId = toast.error(result.message, {
+          duration: 0,
+        });
+        setTasks([]);
+        return;
+      }
+
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      const result = await response.json();
-      
       if (result.success && result.data) {
-        // Filter for task activities only and sort by due_date
-        const allTasks = result.data
-          .filter(activity => activity.activity_type === 'task' || activity.task_name)
+        // Sort by due_date without filtering
+        const filteredTasks = result.data
           .sort((a, b) => {
             const dateA = parseDateRobust(a.due_date);
             const dateB = parseDateRobust(b.due_date);
@@ -205,9 +248,11 @@ export default function TaskCalendar() {
             if (!dateB) return -1;
             return dateA - dateB;
           });
-        
-        setTasks(allTasks);
+
+        setTasks(filteredTasks);
       } else {
+        // If success is false but no message, show generic error
+        toast.error('Failed to load tasks');
         setTasks([]);
       }
     } catch (error) {
@@ -217,14 +262,15 @@ export default function TaskCalendar() {
     } finally {
       setLoading(false);
     }
-  }, [userRole, isSalesUser, currentUserName]);
+  }, [userRole, isSalesUser, currentUserName, currentDate]);
 
 
 
   useEffect(() => {
-    fetchAllTasks();
+    fetchAllTasks({}, currentDate.getMonth() + 1, currentDate.getFullYear());
     fetchContactOwnerOptions();
-  }, [fetchAllTasks, fetchContactOwnerOptions]);
+    fetchTaskNameOptions();
+  }, [fetchAllTasks, fetchContactOwnerOptions, fetchTaskNameOptions, currentDate]);
 
   // Handle escape key to cancel editing
   useEffect(() => {
@@ -320,6 +366,9 @@ export default function TaskCalendar() {
     if (statusFilter === 'overdue') {
       // Filter for overdue tasks
       filtered = filtered.filter(task => isTaskOverdue(task));
+    } else if (statusFilter === 'in progress') {
+      // Filter for in progress tasks, excluding overdue tasks
+      filtered = filtered.filter(task => !isTaskOverdue(task));
     }
 
     // Search filter (client-side since API doesn't support search)
@@ -340,25 +389,32 @@ export default function TaskCalendar() {
     const filters = {
       contact_owner: ownerFilter,
       status: statusFilter,
+      task_name: taskNameFilter,
       createdTimeFilter,
       createdTimeDate,
       createdTimeStartDate,
       createdTimeEndDate
     };
-    fetchAllTasks(filters);
-  }, [ownerFilter, statusFilter, createdTimeFilter, createdTimeDate, createdTimeStartDate, createdTimeEndDate, fetchAllTasks]);
+    fetchAllTasks(filters, currentDate.getMonth() + 1, currentDate.getFullYear());
+  }, [ownerFilter, statusFilter, taskNameFilter, createdTimeFilter, createdTimeDate, createdTimeStartDate, createdTimeEndDate, fetchAllTasks, currentDate]);
 
   // Calendar navigation functions
   const goToPreviousMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
+    const newDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
+    setCurrentDate(newDate);
+    fetchAllTasks({}, newDate.getMonth() + 1, newDate.getFullYear());
   };
 
   const goToNextMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
+    const newDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
+    setCurrentDate(newDate);
+    fetchAllTasks({}, newDate.getMonth() + 1, newDate.getFullYear());
   };
 
   const goToToday = () => {
-    setCurrentDate(new Date());
+    const newDate = new Date();
+    setCurrentDate(newDate);
+    fetchAllTasks({}, newDate.getMonth() + 1, newDate.getFullYear());
   };
 
   // Get days in month
@@ -495,7 +551,7 @@ export default function TaskCalendar() {
             Task Calendar
           </div>
           <div className="fr-body" style={{ margin: '4px 0 0', fontSize: '13px', color: palette.inkSoft }}>
-            {isOperationsUser ? 'View all tasks from all contact owners' : 'View your assigned tasks'}
+            {isOperationsUser ? 'View all tasks from all task owners' : 'View your assigned tasks'}
           </div>
         </div>
         
@@ -547,7 +603,7 @@ export default function TaskCalendar() {
 
           {/* Refresh Button */}
           <button
-            onClick={fetchAllTasks}
+            onClick={() => fetchAllTasks({}, currentDate.getMonth() + 1, currentDate.getFullYear())}
             className="fr-body"
             style={{
               display: 'flex',
@@ -607,10 +663,36 @@ export default function TaskCalendar() {
             </select>
           </div>
 
+          <div>
+            <label className="fr-body" style={{ display: 'block', fontSize: '11px', color: palette.inkSoft, marginBottom: '4px' }}>
+              Task Name
+            </label>
+            <select
+              value={taskNameFilter}
+              onChange={(e) => setTaskNameFilter(e.target.value)}
+              className="fr-body"
+              style={{
+                padding: '6px 10px',
+                border: `1px solid ${palette.border}`,
+                borderRadius: '6px',
+                fontSize: '13px',
+                outline: 'none',
+                minWidth: '140px',
+                background: palette.surface,
+                color: palette.ink
+              }}
+            >
+              <option value="">All Task Names</option>
+              {taskNameOptions.map(taskName => (
+                <option key={taskName} value={taskName}>{taskName}</option>
+              ))}
+            </select>
+          </div>
+
           {isOperationsUser && (
             <div>
               <label className="fr-body" style={{ display: 'block', fontSize: '11px', color: palette.inkSoft, marginBottom: '4px' }}>
-                Contact Owner
+                Task Owner
               </label>
               <select
                 value={ownerFilter}
@@ -627,7 +709,7 @@ export default function TaskCalendar() {
                   color: palette.ink
                 }}
               >
-                <option value="all">All Contact Owners</option>
+                <option value="all">All Task Owners</option>
                 {contactOwnerOptions.map(owner => (
                   <option key={owner} value={owner}>{owner}</option>
                 ))}
