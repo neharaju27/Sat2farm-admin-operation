@@ -129,6 +129,9 @@ export default function TaskCalendar() {
   const [createdTimeEndDate, setCreatedTimeEndDate] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [showTodayTasks, setShowTodayTasks] = useState(true);
+  const [viewMode, setViewMode] = useState('monthly');
+  const [currentWeek, setCurrentWeek] = useState(1);
+  const [currentDay, setCurrentDay] = useState(new Date().getDate());
 
   const userRole = normalizeUserRole(user);
   const currentUserName = getApiUserName(user);
@@ -175,7 +178,7 @@ export default function TaskCalendar() {
   }, []);
 
   // Fetch all tasks from the API
-  const fetchAllTasks = useCallback(async (filters = {}, month = null, year = null) => {
+  const fetchAllTasks = useCallback(async (filters = {}, month = null, year = null, week = null, day = null) => {
     try {
       setLoading(true);
       const taskCalendarApiUrl = import.meta.env.VITE_TASK_CALENDAR_API_URL;
@@ -187,6 +190,16 @@ export default function TaskCalendar() {
 
       // Build API URL based on user role with month and year
       let apiUrl = `${taskCalendarApiUrl}?role=${userRole}&month=${encodeURIComponent(monthName)}&year=${yearNum}`;
+
+      // Add week parameter if in weekly mode
+      if (viewMode === 'weekly' && week) {
+        apiUrl += `&week=${week}`;
+      }
+
+      // Add day parameter if in daily mode
+      if (viewMode === 'daily' && day) {
+        apiUrl += `&day=${day}`;
+      }
 
       if (isSalesUser) {
         // Sales users need user parameter
@@ -262,15 +275,24 @@ export default function TaskCalendar() {
     } finally {
       setLoading(false);
     }
-  }, [userRole, isSalesUser, currentUserName, currentDate]);
+  }, [userRole, isSalesUser, currentUserName, currentDate, viewMode]);
 
 
 
   useEffect(() => {
-    fetchAllTasks({}, currentDate.getMonth() + 1, currentDate.getFullYear());
+    if (viewMode === 'weekly') {
+      fetchAllTasks({}, currentDate.getMonth() + 1, currentDate.getFullYear(), currentWeek);
+    } else if (viewMode === 'daily') {
+      fetchAllTasks({}, currentDate.getMonth() + 1, currentDate.getFullYear(), null, currentDay);
+    } else {
+      fetchAllTasks({}, currentDate.getMonth() + 1, currentDate.getFullYear());
+    }
+  }, [currentDate, viewMode, currentWeek, currentDay, fetchAllTasks]);
+
+  useEffect(() => {
     fetchContactOwnerOptions();
     fetchTaskNameOptions();
-  }, [fetchAllTasks, fetchContactOwnerOptions, fetchTaskNameOptions, currentDate]);
+  }, [fetchContactOwnerOptions, fetchTaskNameOptions]);
 
   // Handle escape key to cancel editing
   useEffect(() => {
@@ -395,8 +417,14 @@ export default function TaskCalendar() {
       createdTimeStartDate,
       createdTimeEndDate
     };
-    fetchAllTasks(filters, currentDate.getMonth() + 1, currentDate.getFullYear());
-  }, [ownerFilter, statusFilter, taskNameFilter, createdTimeFilter, createdTimeDate, createdTimeStartDate, createdTimeEndDate, fetchAllTasks, currentDate]);
+    if (viewMode === 'weekly') {
+      fetchAllTasks(filters, currentDate.getMonth() + 1, currentDate.getFullYear(), currentWeek);
+    } else if (viewMode === 'daily') {
+      fetchAllTasks(filters, currentDate.getMonth() + 1, currentDate.getFullYear(), null, currentDay);
+    } else {
+      fetchAllTasks(filters, currentDate.getMonth() + 1, currentDate.getFullYear());
+    }
+  }, [ownerFilter, statusFilter, taskNameFilter, createdTimeFilter, createdTimeDate, createdTimeStartDate, createdTimeEndDate, fetchAllTasks]);
 
   // Calendar navigation functions
   const goToPreviousMonth = () => {
@@ -415,6 +443,58 @@ export default function TaskCalendar() {
     const newDate = new Date();
     setCurrentDate(newDate);
     fetchAllTasks({}, newDate.getMonth() + 1, newDate.getFullYear());
+  };
+
+  // Week navigation functions
+  const goToPreviousWeek = () => {
+    const newWeek = currentWeek > 1 ? currentWeek - 1 : 1;
+    setCurrentWeek(newWeek);
+    fetchAllTasks({}, currentDate.getMonth() + 1, currentDate.getFullYear(), newWeek);
+  };
+
+  const goToNextWeek = () => {
+    const newWeek = currentWeek + 1;
+    setCurrentWeek(newWeek);
+    fetchAllTasks({}, currentDate.getMonth() + 1, currentDate.getFullYear(), newWeek);
+  };
+
+  // Day navigation functions
+  const goToPreviousDay = () => {
+    const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
+    const newDay = currentDay > 1 ? currentDay - 1 : daysInMonth;
+    setCurrentDay(newDay);
+    fetchAllTasks({}, currentDate.getMonth() + 1, currentDate.getFullYear(), null, newDay);
+  };
+
+  const goToNextDay = () => {
+    const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
+    const newDay = currentDay < daysInMonth ? currentDay + 1 : 1;
+    setCurrentDay(newDay);
+    fetchAllTasks({}, currentDate.getMonth() + 1, currentDate.getFullYear(), null, newDay);
+  };
+
+  // Calculate current week of the month
+  const getCurrentWeekOfMonth = (date) => {
+    const firstDayOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+    const dayOfMonth = date.getDate();
+    const firstDayOfWeek = firstDayOfMonth.getDay(); // 0 = Sunday, 1 = Monday, etc.
+    
+    // Calculate the week number (1-4)
+    const weekNumber = Math.ceil((dayOfMonth + firstDayOfWeek) / 7);
+    return Math.min(weekNumber, 4);
+  };
+
+  // Handle weekly view click
+  const handleWeeklyView = () => {
+    const currentWeekNum = getCurrentWeekOfMonth(currentDate);
+    setCurrentWeek(currentWeekNum);
+    setViewMode('weekly');
+  };
+
+  // Handle daily view click
+  const handleDailyView = () => {
+    setCurrentDay(new Date().getDate());
+    setViewMode('daily');
   };
 
   // Get days in month
@@ -441,6 +521,48 @@ export default function TaskCalendar() {
     return days;
   };
 
+  // Get days for a specific week
+  const getDaysInWeek = (date, weekNumber) => {
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const startDayOfWeek = firstDay.getDay();
+    
+    const days = [];
+    
+    // Calculate the starting day of the week
+    const startDay = ((weekNumber - 1) * 7) + 1 - startDayOfWeek;
+    
+    // Add exactly 7 days for the week
+    for (let i = 0; i < 7; i++) {
+      const dayNum = startDay + i;
+      if (dayNum >= 1 && dayNum <= new Date(year, month + 1, 0).getDate()) {
+        days.push(new Date(year, month, dayNum));
+      } else {
+        days.push(null);
+      }
+    }
+    
+    return days;
+  };
+
+  // Get days for a specific day
+  const getDaysInDay = (date, dayNumber) => {
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    
+    const days = [];
+    
+    // Add exactly one day
+    if (dayNumber >= 1 && dayNumber <= new Date(year, month + 1, 0).getDate()) {
+      days.push(new Date(year, month, dayNumber));
+    } else {
+      days.push(null);
+    }
+    
+    return days;
+  };
+
   // Get tasks for a specific day
   const getTasksForDay = (date) => {
     if (!date) return [];
@@ -457,8 +579,9 @@ export default function TaskCalendar() {
 
   // Check if any filters are active
   const areFiltersActive = () => {
-    return statusFilter !== 'all' || 
-           ownerFilter !== 'all' || 
+    return statusFilter !== 'all' ||
+           ownerFilter !== 'all' ||
+           taskNameFilter !== '' ||
            createdTimeFilter !== 'all' ||
            searchTerm.trim() !== '';
   };
@@ -499,7 +622,7 @@ export default function TaskCalendar() {
     }
   };
 
-  const days = getDaysInMonth(currentDate);
+  const days = viewMode === 'weekly' ? getDaysInWeek(currentDate, currentWeek) : viewMode === 'daily' ? getDaysInDay(currentDate, currentDay) : getDaysInMonth(currentDate);
   const monthName = currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const todayTasks = getTodayTasks();
 
@@ -614,7 +737,7 @@ export default function TaskCalendar() {
               borderRadius: '6px',
               background: palette.surface,
               cursor: 'pointer',
-              fontSize: '13px',
+              fontSize: '13px', 
               color: palette.ink
             }}
             onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
@@ -872,11 +995,16 @@ export default function TaskCalendar() {
             onClick={() => {
               setStatusFilter('all');
               setOwnerFilter('all');
+              setTaskNameFilter('');
               setCreatedTimeFilter('all');
               setCreatedTimeDate('');
               setCreatedTimeStartDate('');
               setCreatedTimeEndDate('');
               setSearchTerm('');
+
+              // Restore the original calendar layout
+              setShowTodayTasks(true);
+              setShowFilters(false);
             }}
             className="fr-body"
             style={{
@@ -907,33 +1035,243 @@ export default function TaskCalendar() {
         borderBottom: `1px solid ${palette.border}`,
         flexShrink: 0
       }}>
-        <button
-          onClick={goToPreviousMonth}
-          className="fr-body"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '6px 12px',
-            border: `1px solid ${palette.border}`,
-            borderRadius: '6px',
-            background: palette.surface,
-            cursor: 'pointer',
-            fontSize: '13px',
-            color: palette.ink
-          }}
-          onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
-          onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
-        >
-          <ChevronLeft size={14} />
-          Previous
-        </button>
+        {viewMode === 'weekly' ? (
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <button
+              onClick={goToPreviousWeek}
+              className="fr-body"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '6px 12px',
+                border: `1px solid ${palette.border}`,
+                borderRadius: '6px',
+                background: palette.surface,
+                cursor: 'pointer',
+                fontSize: '13px',
+                color: palette.ink
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
+              onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
+            >
+              <ChevronLeft size={14} />
+              Previous Week
+            </button>
+            <button
+              onClick={goToNextWeek}
+              className="fr-body"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '6px 12px',
+                border: `1px solid ${palette.border}`,
+                borderRadius: '6px',
+                background: palette.surface,
+                cursor: 'pointer',
+                fontSize: '13px',
+                color: palette.ink
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
+              onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
+            >
+              Next Week
+              <ChevronRight size={14} />
+            </button>
+          </div>
+        ) : viewMode === 'daily' ? (
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <button
+              onClick={goToPreviousDay}
+              className="fr-body"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '6px 12px',
+                border: `1px solid ${palette.border}`,
+                borderRadius: '6px',
+                background: palette.surface,
+                cursor: 'pointer',
+                fontSize: '13px',
+                color: palette.ink
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
+              onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
+            >
+              <ChevronLeft size={14} />
+              Previous Day
+            </button>
+            <button
+              onClick={goToNextDay}
+              className="fr-body"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '6px 12px',
+                border: `1px solid ${palette.border}`,
+                borderRadius: '6px',
+                background: palette.surface,
+                cursor: 'pointer',
+                fontSize: '13px',
+                color: palette.ink
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
+              onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
+            >
+              Next Day
+              <ChevronRight size={14} />
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={goToPreviousMonth}
+            className="fr-body"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '6px 12px',
+              border: `1px solid ${palette.border}`,
+              borderRadius: '6px',
+              background: palette.surface,
+              cursor: 'pointer',
+              fontSize: '13px',
+              color: palette.ink
+            }}
+            onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
+            onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
+          >
+            <ChevronLeft size={14} />
+            Previous
+          </button>
+        )}
 
         <h2 className="fr-body" style={{ margin: 0, fontSize: '16px', fontWeight: '600', color: palette.ink }}>
-          {monthName}
+          {viewMode === 'weekly' ? `${monthName} - Week ${currentWeek}` : viewMode === 'daily' ? `${monthName} - Day ${currentDay}` : monthName}
         </h2>
 
         <div style={{ display: 'flex', gap: '6px' }}>
+          {viewMode === 'monthly' ? (
+            <>
+              <button
+                onClick={handleWeeklyView}
+                className="fr-body"
+                style={{
+                  padding: '6px 12px',
+                  border: `1px solid ${palette.border}`,
+                  borderRadius: '6px',
+                  background: palette.surface,
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  color: palette.ink
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
+                onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
+              >
+                Weekly
+              </button>
+              <button
+                onClick={handleDailyView}
+                className="fr-body"
+                style={{
+                  padding: '6px 12px',
+                  border: `1px solid ${palette.border}`,
+                  borderRadius: '6px',
+                  background: palette.surface,
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  color: palette.ink
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
+                onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
+              >
+                Day
+              </button>
+            </>
+          ) : viewMode === 'weekly' ? (
+            <>
+              <button
+                onClick={() => {
+                  setViewMode('monthly');
+                  fetchAllTasks({}, currentDate.getMonth() + 1, currentDate.getFullYear());
+                }}
+                className="fr-body"
+                style={{
+                  padding: '6px 12px',
+                  border: `1px solid ${palette.border}`,
+                  borderRadius: '6px',
+                  background: palette.surface,
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  color: palette.ink
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
+                onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
+              >
+                Monthly
+              </button>
+              <button
+                onClick={handleDailyView}
+                className="fr-body"
+                style={{
+                  padding: '6px 12px',
+                  border: `1px solid ${palette.border}`,
+                  borderRadius: '6px',
+                  background: palette.surface,
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  color: palette.ink
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
+                onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
+              >
+                Day
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => {
+                  setViewMode('monthly');
+                  fetchAllTasks({}, currentDate.getMonth() + 1, currentDate.getFullYear());
+                }}
+                className="fr-body"
+                style={{
+                  padding: '6px 12px',
+                  border: `1px solid ${palette.border}`,
+                  borderRadius: '6px',
+                  background: palette.surface,
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  color: palette.ink
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
+                onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
+              >
+                Monthly
+              </button>
+              <button
+                onClick={handleWeeklyView}
+                className="fr-body"
+                style={{
+                  padding: '6px 12px',
+                  border: `1px solid ${palette.border}`,
+                  borderRadius: '6px',
+                  background: palette.surface,
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  color: palette.ink
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
+                onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
+              >
+                Weekly
+              </button>
+            </>
+          )}
           <button
             onClick={goToToday}
             className="fr-body"
@@ -951,27 +1289,29 @@ export default function TaskCalendar() {
           >
             Today
           </button>
-          <button
-            onClick={goToNextMonth}
-            className="fr-body"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '6px 12px',
-              border: `1px solid ${palette.border}`,
-              borderRadius: '6px',
-              background: palette.surface,
-              cursor: 'pointer',
-              fontSize: '13px',
-              color: palette.ink
-            }}
-            onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
-            onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
-          >
-            Next
-            <ChevronRight size={14} />
-          </button>
+          {viewMode !== 'weekly' && (
+            <button
+              onClick={goToNextMonth}
+              className="fr-body"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '6px 12px',
+                border: `1px solid ${palette.border}`,
+                borderRadius: '6px',
+                background: palette.surface,
+                cursor: 'pointer',
+                fontSize: '13px',
+                color: palette.ink
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
+              onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
+            >
+              Next
+              <ChevronRight size={14} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -995,35 +1335,37 @@ export default function TaskCalendar() {
         ) : (
           <>
             {/* Day Headers */}
-            <div style={{ 
-              display: 'grid', 
-              gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
-              background: palette.canvas,
-              borderBottom: `1px solid ${palette.border}`,
-              position: 'sticky',
-              top: 0,
-              zIndex: 10
-            }}>
-              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                <div key={day} className="fr-body" style={{ 
-                  padding: '8px', 
-                  textAlign: 'center', 
-                  fontSize: '12px', 
-                  fontWeight: '600',
-                  color: palette.ink,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}>
-                  {day}
-                </div>
-              ))}
-            </div>
+            {viewMode !== 'daily' && (
+              <div style={{ 
+                display: 'grid', 
+                gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+                background: palette.canvas,
+                borderBottom: `1px solid ${palette.border}`,
+                position: 'sticky',
+                top: 0,
+                zIndex: 10
+              }}>
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                  <div key={day} className="fr-body" style={{ 
+                    padding: '8px', 
+                    textAlign: 'center', 
+                    fontSize: '12px', 
+                    fontWeight: '600',
+                    color: palette.ink,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}>
+                    {day}
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Calendar Days */}
             <div style={{ 
               display: 'grid', 
-              gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+              gridTemplateColumns: viewMode === 'daily' ? '1fr' : 'repeat(7, minmax(0, 1fr))',
               minHeight: '100%'
             }}>
               {days.map((date, index) => {
