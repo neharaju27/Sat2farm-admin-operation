@@ -6,6 +6,7 @@ import {
   Eye,
   X,
   RotateCcw,
+  ArrowRightLeft,
 } from "lucide-react";
 import toast from 'react-hot-toast';
 import "../styles/Sat2FarmAdminPortal.css";
@@ -26,6 +27,12 @@ const UPDATE_ADMIN_AREA_API_URL =
 const ROLLBACK_AREA_API_URL =
   import.meta.env.VITE_ROLLBACK_AREA_API_URL;
 
+const TRANSFER_AREA_API_URL =
+  import.meta.env.VITE_TRANSFER_AREA_API_URL;
+
+const GET_USER_ID_API_URL =
+  import.meta.env.VITE_GET_USER_ID_API_URL;
+
 export default function SuperAdminDashboard({
   user,
   onPageChange,
@@ -34,6 +41,7 @@ export default function SuperAdminDashboard({
   const [adminInfo, setAdminInfo] = useState([]);
   const [areaData, setAreaData] = useState(null);
   const [superAdminKey, setSuperAdminKey] = useState(null);
+  const [superAdminClientId, setSuperAdminClientId] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -59,9 +67,48 @@ export default function SuperAdminDashboard({
   const [revokeLoading, setRevokeLoading] = useState(false);
   const [revokeError, setRevokeError] = useState("");
 
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [transferManager, setTransferManager] = useState(null);
+  const [transferFormData, setTransferFormData] = useState({
+    fromManager: "",
+    toManager: "",
+    area: "",
+    sourcePlan: "1 month",
+    destinationPlan: "1 month"
+  });
+  const [transferLoading, setTransferLoading] = useState(false);
+  const [transferError, setTransferError] = useState("");
+
   useEffect(() => {
     fetchManagers();
   }, [user]);
+
+  // Fetch super admin client ID from mobile number
+  const fetchSuperAdminClientId = async (phoneNumber) => {
+    try {
+      const apiUrl = `${GET_USER_ID_API_URL}?mobile_no=${encodeURIComponent(phoneNumber)}`;
+      console.log('Fetching super admin client ID from URL:', apiUrl);
+
+      const response = await fetch(apiUrl);
+      if (!response.ok) {
+        console.error('Failed to fetch super admin client ID:', response.status);
+        return null;
+      }
+
+      const data = await response.json();
+      console.log('Super admin client ID API response:', data);
+
+      const clientId = data?.user_id || data?.client_id || data?.data?.client_id || data?.clientid || data?.Client_ID;
+      if (clientId) {
+        setSuperAdminClientId(clientId);
+        console.log('Super admin client ID set:', clientId);
+      }
+      return clientId;
+    } catch (err) {
+      console.error('Error fetching super admin client ID:', err);
+      return null;
+    }
+  };
 
   async function fetchManagers() {
     try {
@@ -78,6 +125,9 @@ export default function SuperAdminDashboard({
         setError("Phone number not available");
         return;
       }
+
+      // Fetch super admin client ID
+      await fetchSuperAdminClientId(phoneNumber);
 
       // Get Admin Key
       const keyResponse = await fetch(
@@ -497,6 +547,122 @@ export default function SuperAdminDashboard({
     }
   };
 
+  const handleOpenTransferModal = (manager) => {
+    setTransferManager(manager);
+    setTransferFormData({
+      fromManager: manager.sub_admin_id || manager.client_id || '',
+      toManager: "",
+      area: "",
+      sourcePlan: "1 month",
+      destinationPlan: "1 month"
+    });
+    setTransferError("");
+    setTransferModalOpen(true);
+  };
+
+  const handleCloseTransferModal = () => {
+    setTransferModalOpen(false);
+    setTransferManager(null);
+    setTransferFormData({
+      fromManager: "",
+      toManager: "",
+      area: "",
+      sourcePlan: "1 month",
+      destinationPlan: "1 month"
+    });
+    setTransferError("");
+  };
+
+  const handleTransferInputChange = (e) => {
+    const { name, value } = e.target;
+    setTransferFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleTransferSubmit = async (e) => {
+    e.preventDefault();
+
+    const areaNum = parseFloat(transferFormData.area);
+    if (!transferFormData.area || isNaN(areaNum) || areaNum < 1) {
+      setTransferError("Minimum 1 acre is required for an acreage transfer.");
+      return;
+    }
+
+    if (!transferFormData.toManager) {
+      setTransferError("Please select a destination manager");
+      return;
+    }
+
+    if (transferFormData.fromManager === transferFormData.toManager) {
+      setTransferError("Source and destination managers cannot be the same");
+      return;
+    }
+
+    // Convert plan names to API values
+    const getPlanValue = (planName) => {
+      const trimmedPlan = planName.trim();
+      if (trimmedPlan === '1 month') return '1';
+      else if (trimmedPlan === '6 months') return '6';
+      else if (trimmedPlan === '12 months') return '12';
+      else return '1';
+    };
+
+    const sourcePlanValue = getPlanValue(transferFormData.sourcePlan);
+    const destinationPlanValue = getPlanValue(transferFormData.destinationPlan);
+
+    const fromManager = adminInfo.find(m => 
+      (m.sub_admin_id || m.client_id) === transferFormData.fromManager
+    );
+    const availableArea = fromManager?.plan_acreages?.[transferFormData.sourcePlan]?.available || 0;
+    if (areaNum > availableArea) {
+      setTransferError(`Requested area (${areaNum} acres) exceeds available area (${availableArea.toFixed(2)} acres) for the ${transferFormData.sourcePlan} plan.`);
+      return;
+    }
+
+    if (!TRANSFER_AREA_API_URL) {
+      setTransferError("Transfer API URL is not configured in environment variables.");
+      return;
+    }
+
+    // Get super admin client ID from fetched area data
+    const superAdminId = superAdminClientId;
+    if (!superAdminId) {
+      setTransferError("Super admin client ID not available. Please refresh the page.");
+      return;
+    }
+
+    setTransferLoading(true);
+    setTransferError("");
+
+    try {
+      const apiUrl = `${TRANSFER_AREA_API_URL}?super_admin_id=${superAdminId}&source_admin_id=${transferFormData.fromManager}&destination_admin_id=${transferFormData.toManager}&source_plan=${sourcePlanValue}&destination_plan=${destinationPlanValue}&area=${transferFormData.area}`;
+      console.log('Transfer API URL:', apiUrl);
+
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      const data = await response.json();
+      console.log('Transfer API Response:', data);
+
+      if (response.ok) {
+        toast.success(data.message || 'Acreage transferred successfully!');
+        handleCloseTransferModal();
+        fetchManagers();
+      } else {
+        const errorMessage = data.message || data.error || 'Failed to transfer acreage';
+        setTransferError(errorMessage);
+      }
+    } catch (err) {
+      console.error('Transfer Error:', err);
+      setTransferError('Network error. Please try again.');
+    } finally {
+      setTransferLoading(false);
+    }
+  };
+
   return (
     <div className="main-full" style={{ background: "#f8fafc" }}>
       {/* Header */}
@@ -702,6 +868,15 @@ export default function SuperAdminDashboard({
                               >
                                 <RotateCcw size={13} />
                                 {t('revoke')}
+                              </button>
+                              <button
+                                className="sa-action-btn btn-transfer"
+                                onClick={() => handleOpenTransferModal(manager)}
+                                style={{ padding: "6px 10px", fontSize: "12px", whiteSpace: "nowrap" }}
+                                title="Transfer Acres"
+                              >
+                                <ArrowRightLeft size={13} />
+                                Transfer
                               </button>
                               <button
                                 className="sa-action-btn btn-view"
@@ -1106,6 +1281,286 @@ export default function SuperAdminDashboard({
                       <>
                         <RotateCcw size={16} />
                         {t('revoke')}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Transfer Acreage Modal */}
+      {transferModalOpen && transferManager && (
+        <div
+          onClick={handleCloseTransferModal}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            zIndex: 1000
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+            backgroundColor: 'white',
+            borderRadius: '12px',
+            width: '500px',
+            maxWidth: '90vw',
+            maxHeight: '90vh',
+            overflow: 'auto',
+            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.2)'
+          }}>
+            <div className="modal-head" style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '16px 20px',
+              borderBottom: '1px solid #e0e7ff',
+              backgroundColor: '#eff6ff',
+              borderTopLeftRadius: '12px',
+              borderTopRightRadius: '12px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <ArrowRightLeft size={18} style={{ color: '#2b530f' }} />
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600', color: '#1e40af' }}>Transfer Acres</h3>
+              </div>
+              <button
+                onClick={handleCloseTransferModal}
+                style={{
+                  border: 'none',
+                  background: 'none',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  color: '#6b7280'
+                }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="modal-body" style={{ padding: '20px' }}>
+              {transferError && (
+                <div style={{
+                  backgroundColor: '#fee2e2',
+                  color: '#dc2626',
+                  padding: '12px',
+                  borderRadius: '6px',
+                  marginBottom: '16px',
+                  fontSize: '14px',
+                  border: '1px solid #fca5a5'
+                }}>
+                  {transferError}
+                </div>
+              )}
+
+              {/* Source Manager Info */}
+              <div style={{
+                backgroundColor: '#f0fdf4',
+                border: '1px solid #86efac',
+                borderRadius: '8px',
+                padding: '16px',
+                marginBottom: '20px'
+              }}>
+                <div style={{ fontSize: '14px', fontWeight: '600', color: '#166534', marginBottom: '8px' }}>
+                  Source Manager
+                </div>
+                <table style={{ width: '100%', fontSize: '14px', borderCollapse: 'collapse' }}>
+                  <tbody>
+                    <tr style={{ borderBottom: '1px solid #bbf7d0' }}>
+                      <td style={{ padding: '6px 0', color: '#4b5563', width: '40%', fontWeight: '500' }}>{t('managerName')}</td>
+                      <td style={{ padding: '6px 0', fontWeight: '600', color: '#1f2937' }}>
+                        {transferManager.full_name}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style={{ padding: '6px 0', color: '#4b5563', fontWeight: '500' }}>{t('clientId')}</td>
+                      <td style={{ padding: '6px 0', fontWeight: '600', color: '#1f2937' }}>
+                        {transferManager.sub_admin_id || transferManager.client_id || 'N/A'}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <form onSubmit={handleTransferSubmit}>
+                {/* Source Plan Selection */}
+                <div style={{ marginBottom: '16px' }}>
+                  <label style={{ display: 'block', marginBottom: '8px', fontWeight: '500', fontSize: '14px', color: '#374151' }}>
+                    Source Plan *
+                  </label>
+                  <select
+                    name="sourcePlan"
+                    value={transferFormData.sourcePlan}
+                    onChange={handleTransferInputChange}
+                    required
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '6px',
+                      fontSize: '14px',
+                      boxSizing: 'border-box',
+                      backgroundColor: 'white'
+                    }}
+                  >
+                    <option value="1 month">
+                      {t('oneMonthPlan')} (Available: {(transferManager.plan_acreages?.['1 month']?.available || 0).toFixed(2)} acres)
+                    </option>
+                    <option value="6 months">
+                      {t('sixMonthPlan')} (Available: {(transferManager.plan_acreages?.['6 months']?.available || 0).toFixed(2)} acres)
+                    </option>
+                    <option value="12 months">
+                      {t('twelveMonthPlan')} (Available: {(transferManager.plan_acreages?.['12 months']?.available || 0).toFixed(2)} acres)
+                    </option>
+                  </select>
+                </div>
+
+                {/* Destination Manager Selection */}
+                <div style={{ marginBottom: '16px' }}>
+                  <label style={{ display: 'block', marginBottom: '8px', fontWeight: '500', fontSize: '14px', color: '#374151' }}>
+                    Destination Manager *
+                  </label>
+                  <select
+                    name="toManager"
+                    value={transferFormData.toManager}
+                    onChange={handleTransferInputChange}
+                    required
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '6px',
+                      fontSize: '14px',
+                      boxSizing: 'border-box',
+                      backgroundColor: 'white'
+                    }}
+                  >
+                    <option value="">— Select Manager —</option>
+                    {adminInfo
+                      .filter(m => (m.sub_admin_id || m.client_id) !== (transferManager.sub_admin_id || transferManager.client_id))
+                      .map(m => (
+                        <option key={m.sub_admin_id || m.client_id} value={m.sub_admin_id || m.client_id}>
+                          {m.full_name} (ID: {m.sub_admin_id || m.client_id})
+                        </option>
+                      ))
+                    }
+                  </select>
+                </div>
+
+                {/* Destination Plan Selection */}
+                <div style={{ marginBottom: '16px' }}>
+                  <label style={{ display: 'block', marginBottom: '8px', fontWeight: '500', fontSize: '14px', color: '#374151' }}>
+                    Destination Plan *
+                  </label>
+                  <select
+                    name="destinationPlan"
+                    value={transferFormData.destinationPlan}
+                    onChange={handleTransferInputChange}
+                    required
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '6px',
+                      fontSize: '14px',
+                      boxSizing: 'border-box',
+                      backgroundColor: 'white'
+                    }}
+                  >
+                    <option value="1 month">
+                      {t('oneMonthPlan')}
+                    </option>
+                    <option value="6 months">
+                      {t('sixMonthPlan')}
+                    </option>
+                    <option value="12 months">
+                      {t('twelveMonthPlan')}
+                    </option>
+                  </select>
+                </div>
+
+                {/* Area Input */}
+                <div style={{ marginBottom: '20px' }}>
+                  <label style={{ display: 'block', marginBottom: '8px', fontWeight: '500', fontSize: '14px', color: '#374151' }}>
+                    Acres to Transfer *
+                  </label>
+                  <input
+                    type="number"
+                    name="area"
+                    value={transferFormData.area}
+                    onChange={handleTransferInputChange}
+                    placeholder="Enter area in acres to transfer (minimum 1 acre)"
+                    min="1"
+                    step="any"
+                    required
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '6px',
+                      fontSize: '14px',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                  <div style={{ marginTop: '6px', fontSize: '12px', color: '#6b7280' }}>
+                    Transfer acreage from {transferManager.full_name} 
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <button
+                    type="button"
+                    onClick={handleCloseTransferModal}
+                    style={{
+                      flex: 1,
+                      padding: '10px 16px',
+                      border: '1px solid #d1d5db',
+                      backgroundColor: '#f3f4f6',
+                      color: '#374151',
+                      borderRadius: '6px',
+                      fontSize: '14px',
+                      fontWeight: '500',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {t('cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={transferLoading}
+                    style={{
+                      flex: 1,
+                      padding: '10px 16px',
+                      border: 'none',
+                      backgroundColor: '#2b530f',
+                      color: 'white',
+                      borderRadius: '6px',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      cursor: transferLoading ? 'not-allowed' : 'pointer',
+                      opacity: transferLoading ? 0.7 : 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px'
+                    }}
+                  >
+                    {transferLoading ? (
+                      'Transferring...'
+                    ) : (
+                      <>
+                        <ArrowRightLeft size={16} />
+                        Transfer
                       </>
                     )}
                   </button>
