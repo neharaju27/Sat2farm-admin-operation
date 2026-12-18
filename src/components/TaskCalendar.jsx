@@ -1272,23 +1272,9 @@ export default function TaskCalendar() {
               </button>
             </>
           )}
-          <button
-            onClick={goToToday}
-            className="fr-body"
-            style={{
-              padding: '6px 12px',
-              border: `1px solid ${palette.border}`,
-              borderRadius: '6px',
-              background: palette.surface,
-              cursor: 'pointer',
-              fontSize: '13px',
-              color: palette.ink
-            }}
-            onMouseEnter={(e) => e.currentTarget.style.borderColor = palette.growth}
-            onMouseLeave={(e) => e.currentTarget.style.borderColor = palette.border}
-          >
-            Today
-          </button>
+          
+            
+     
           {viewMode !== 'weekly' && (
             <button
               onClick={goToNextMonth}
