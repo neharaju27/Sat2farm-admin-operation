@@ -15,14 +15,12 @@ export const USER_ACCESS_CONTROL = {
   // Users who can view operation data when applying contact_owner filter
   // When these users apply a contact_owner filter, they will see data as if they were the 'operation' user
   usersWithOperationViewAccess: [
-    'aymen'
     // Add more users here as needed, e.g., 'john', 'jane'
   ],
 
   // Users who can only edit/add/delete leads where they are the contact_owner
   // These users cannot modify leads owned by others
   usersRestrictedToOwnLeads: [
-    'aymen'
     // Add more users here as needed, e.g., 'john', 'jane'
   ],
 
@@ -30,7 +28,6 @@ export const USER_ACCESS_CONTROL = {
   // Format: { username: ['option1', 'option2', ...] }
   // These options will be hidden from dropdowns for the specified users
   hiddenContactOwnerOptions: {
-    'aymen': ['operation', 'Sat']
     // Add more users and their hidden options, e.g.:
     // 'john': ['operation', 'Sat', 'Admin'],
     // 'jane': ['operation']
