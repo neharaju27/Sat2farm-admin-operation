@@ -1548,7 +1548,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
 
 
       if (result.success || result.message) {
-        toast.success('Note added successfully');
+        toast.success('Update added successfully');
         setNoteInput('');
         // Refresh timeline to show the new note
         fetchTimeline(selectedUser.id);
@@ -8001,7 +8001,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                   <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', backgroundColor: 'var(--surface)', padding: '0 20px', flexShrink: 0 }}>
                     {[
                       { id: 'timeline', label: 'Timeline' },
-                      { id: 'notes', label: 'Notes' },
+                      { id: 'notes', label: 'Updates' },
                       { id: 'activities', label: 'Activities' },
 
                     ].map(tab => (
@@ -8139,11 +8139,11 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                     {activeModalTab === 'notes' && (
                       <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '8px', padding: '20px' }}>
                         <div style={{ marginBottom: '16px' }}>
-                          <textarea placeholder="Add a note..." rows={3}
+                          <textarea placeholder="Add a Update..." rows={3}
                             value={noteInput}
                             onChange={(e) => setNoteInput(e.target.value)}
                             style={{ width: '100%', padding: '12px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '14px', resize: 'vertical', outline: 'none', background: 'var(--surface)', color: 'var(--text)' }} />
-                          <button onClick={handleAddNote} disabled={addingNote} style={{ marginTop: '8px', backgroundColor: addingNote ? 'var(--gray-400)' : 'var(--green-600)', color: '#fff', border: 'none', borderRadius: '6px', padding: '8px 16px', fontSize: '13px', fontWeight: '500', cursor: addingNote ? 'not-allowed' : 'pointer' }}>{addingNote ? 'Adding...' : 'Add Note'}</button>
+                          <button onClick={handleAddNote} disabled={addingNote} style={{ marginTop: '8px', backgroundColor: addingNote ? 'var(--gray-400)' : 'var(--green-600)', color: '#fff', border: 'none', borderRadius: '6px', padding: '8px 16px', fontSize: '13px', fontWeight: '500', cursor: addingNote ? 'not-allowed' : 'pointer' }}>{addingNote ? 'Adding...' : 'Add Update'}</button>
                         </div>
                         <div style={{ borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
                           {activities.filter(activity => activity.activity_type === 'note' || (activity.message && !activity.task_name)).length > 0 ? (
@@ -8196,7 +8196,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                               </div>
                             ))
                           ) : (
-                            <div style={{ fontSize: '13px', color: 'var(--text-3)' }}>No notes yet</div>
+                            <div style={{ fontSize: '13px', color: 'var(--text-3)' }}>No Updates yet</div>
                           )}
                         </div>
                       </div>
