@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
+import React from "react";
 import {
-  Users, Target, DollarSign, CheckCircle, FileText, Leaf, Sprout, IndianRupee,
-  TrendingUp, ArrowUpRight, ArrowDownRight, RefreshCw, Radio, Filter
+  DollarSign, CheckCircle, FileText, Leaf, Sprout, IndianRupee,
+  ArrowUpRight, ArrowDownRight, RefreshCw, Filter, Target
 } from "lucide-react";
 import axios from "axios";
 import toast from 'react-hot-toast';
@@ -13,7 +14,7 @@ const palette = {
   surface: '#FFFFFF',
   border: '#E2E7DD',
   ink: '#16241C',
-  inkSoft: '#5B6B5E',
+  inkSoft: '#5B6B5E',     
   inkFaint: '#8B9A8E',
   pine: '#2F5233',
   pineDeep: '#16241C',
@@ -25,7 +26,7 @@ const palette = {
   teal: '#14B8A6',
 };
 
-export default function OperationDashboard({ user, onPageChange }) {
+export default function OperationDashboard({ user, onPageChange, filterParams: initialFilterParams }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -37,14 +38,21 @@ export default function OperationDashboard({ user, onPageChange }) {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [availableYears, setAvailableYears] = useState([]);
+  const [isFilterApplied, setIsFilterApplied] = useState(false);
+  const [selectedFunnelStage, setSelectedFunnelStage] = useState(null);
+  const [selectedFunnelStageParam, setSelectedFunnelStageParam] = useState(null);
+  const [funnelStageData, setFunnelStageData] = useState([]);
+  const [loadingFunnelStage, setLoadingFunnelStage] = useState(false);
+  const [sortOrder, setSortOrder] = useState('asc');
+  const [sortField, setSortField] = useState('count');
+  const [currentFilterParams, setCurrentFilterParams] = useState(initialFilterParams || null);
   const [metrics, setMetrics] = useState({
     leads: 0,
-    interested: 0,
-    totalOpportunities: 0,
-    deals: 0,
+    initialConnect: 0,
+    scheduledDemo: 0,
+    initialProposal: 0,
+    negotiation: 0,
     closedWonDeals: 0,
-    invoiced: 0,
-    paid: 0,
     assignedToGreenTeam: 0,
     leadsGrowth: 0,
     dealsGrowth: 0,
@@ -55,10 +63,20 @@ export default function OperationDashboard({ user, onPageChange }) {
     paidAmount: 0,
     invoicedPaidAmount: 0
   });
+  const [summaryData, setSummaryData] = useState({
+    total_accounts: 0,
+    overall_conversion: 0,
+    total_not_converted: 0,
+    largest_drop_off: 0,
+    largest_drop_off_stage: ''
+  });
 
   const displayName = user?.name || user?.fullName || user?.first_name || "Operation User";
 
   const formatNumber = (num) => {
+    if (num === undefined || num === null || isNaN(num)) {
+      return '0';
+    }
     return num.toLocaleString();
   };
 
@@ -131,11 +149,12 @@ export default function OperationDashboard({ user, onPageChange }) {
     console.log('Operation Dashboard API Response:', response.data);
 
     const leadsCount = response.data?.total_leads || 0;
-    const totalOpportunitiesCount = response.data?.total_accounts || 0;
-    const dealsCount = response.data?.total_deals || 0;
+    const initialConnect = response.data?.initial_connect || 0;
+    const scheduledDemo = response.data?.scheduled_demo || 0;
+    const initialProposal = response.data?.initial_proposal || 0;
+    const negotiation = response.data?.negotiation || 0;
     const closedWonDeals = response.data?.closed_won_deals || 0;
-    const invoicedPaidCount = response.data?.invoiced_deals || 0;
-    const paidCount = response.data?.paid_deals || 0;
+    const assignedToGreenTeam = response.data?.green_team_assigned || 0;
 
     const totalDealValue = parseFloat(response.data?.total_deal_amount || 0);
     console.log('Total Deal Value:', totalDealValue);
@@ -153,17 +172,25 @@ export default function OperationDashboard({ user, onPageChange }) {
     const paidAmount = parseFloat(dealData.find(item => item.deal_stage === 'Paid')?.deal_amount || 0);
     console.log('Paid Amount:', paidAmount);
 
-    const assignedToGreenTeam = response.data?.green_team_assigned || 0;
     console.log('Assigned to Green Team:', assignedToGreenTeam);
+
+    // Extract summary data from API response
+    const summary = response.data?.summary || {};
+    setSummaryData({
+      total_accounts: summary.total_accounts || 0,
+      overall_conversion: summary.overall_conversion || 0,
+      total_not_converted: summary.total_not_converted || 0,
+      largest_drop_off: summary.largest_drop_off || 0,
+      largest_drop_off_stage: summary.largest_drop_off_stage || ''
+    });
 
     setMetrics({
       leads: leadsCount,
-      interested: totalOpportunitiesCount,
-      totalOpportunities: totalOpportunitiesCount,
-      deals: dealsCount,
+      initialConnect: initialConnect,
+      scheduledDemo: scheduledDemo,
+      initialProposal: initialProposal,
+      negotiation: negotiation,
       closedWonDeals: closedWonDeals,
-      invoiced: invoicedPaidCount,
-      paid: paidCount,
       assignedToGreenTeam: assignedToGreenTeam,
       leadsGrowth: 0,
       dealsGrowth: 0,
@@ -177,15 +204,22 @@ export default function OperationDashboard({ user, onPageChange }) {
 
     setLastUpdated(new Date());
     setLoading(false);
+
+    // Store the filter params for use in funnel stage data fetch
+    if (filterParams) {
+      setCurrentFilterParams(filterParams);
+    } else {
+      setCurrentFilterParams(null);
+    }
   } catch (error) {
     console.error('Error fetching operation dashboard data:', error);
     setMetrics({
       leads: 0,
-      totalOpportunities: 0,
-      deals: 0,
+      initialConnect: 0,
+      scheduledDemo: 0,
+      initialProposal: 0,
+      negotiation: 0,
       closedWonDeals: 0,
-      invoiced: 0,
-      paid: 0,
       assignedToGreenTeam: 0,
       leadsGrowth: 0,
       dealsGrowth: 0,
@@ -194,6 +228,13 @@ export default function OperationDashboard({ user, onPageChange }) {
       closedWonAmount: 0,
       invoicedAmount: 0,
       paidAmount: 0
+    });
+    setSummaryData({
+      total_accounts: 0,
+      overall_conversion: 0,
+      total_not_converted: 0,
+      largest_drop_off: 0,
+      largest_drop_off_stage: ''
     });
     setLoading(false);
     toast.error('Failed to load dashboard data');
@@ -220,10 +261,91 @@ export default function OperationDashboard({ user, onPageChange }) {
     }
   };
 
+  const fetchFunnelStageData = async (stageParam, stageName) => {
+    try {
+      setLoadingFunnelStage(true);
+      setSelectedFunnelStage(stageName);
+      setSelectedFunnelStageParam(stageParam);
+      setSortOrder('desc');
+      setSortField('count');
+      const baseUrl = import.meta.env.VITE_OPERATION_DASHBOARD_API_URL;
+
+      // Build URL with filter parameters if a filter is applied
+      let url = `${baseUrl}?user=operation&${stageParam}=1`;
+      if (currentFilterParams) {
+        url += '&filter';
+        if (currentFilterParams.month) {
+          url += `&month=${currentFilterParams.month}`;
+        }
+        if (currentFilterParams.year) {
+          url += `&year=${currentFilterParams.year}`;
+        }
+        if (currentFilterParams.financialYear) {
+          url += `&financial_year=${currentFilterParams.financialYear}`;
+        }
+        if (currentFilterParams.startDate && currentFilterParams.endDate) {
+          // Convert date format from YYYY-MM-DD to MM/DD/YYYY
+          const formatDate = (dateStr) => {
+            const [year, month, day] = dateStr.split('-');
+            return `${month}/${day}/${year}`;
+          };
+          url += `&custom&from_date=${formatDate(currentFilterParams.startDate)}&to_date=${formatDate(currentFilterParams.endDate)}`;
+        }
+      }
+
+      console.log('Funnel Stage Data API URL:', url);
+      const response = await axios.get(url);
+      console.log('Funnel Stage Data API Response:', response.data);
+
+      const stageData = response.data?.data || [];
+      // Sort by count in descending order
+      const sortedData = [...stageData].sort((a, b) => {
+        const aValue = a[stageParam] || 0;
+        const bValue = b[stageParam] || 0;
+        return bValue - aValue;
+      });
+      setFunnelStageData(sortedData);
+      setLoadingFunnelStage(false);
+    } catch (error) {
+      console.error('Error fetching funnel stage data:', error);
+      setLoadingFunnelStage(false);
+      toast.error('Failed to load stage data');
+    }
+  };
+
+  const handleClearFilter = async () => {
+    setIsFilterApplied(false);
+    setCurrentFilterParams(null);
+    setSelectedFunnelStage(null);
+    setSelectedFunnelStageParam(null);
+    setFunnelStageData([]);
+    await fetchDashboardData();
+    toast.success('Filter cleared');
+  };
+
   useEffect(() => {
-    fetchDashboardData();
+    fetchDashboardData(currentFilterParams);
     fetchAvailableYears();
+    if (currentFilterParams) {
+      setIsFilterApplied(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Update when filter params change from parent (e.g., navigation back from AllSalesData)
+  useEffect(() => {
+    if (initialFilterParams !== undefined) {
+      setCurrentFilterParams(initialFilterParams);
+      if (initialFilterParams) {
+        setIsFilterApplied(true);
+        fetchDashboardData(initialFilterParams);
+      } else {
+        setIsFilterApplied(false);
+        fetchDashboardData();
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFilterParams]);
 
   // ---- Field Report metric definitions -----------------------------------
   // Each metric is framed as a stage in a growing season, since Sat2Farm's
@@ -241,55 +363,55 @@ export default function OperationDashboard({ user, onPageChange }) {
       onClick: null
     },
     {
-      key: 'totalOpportunities',
+      key: 'initialConnect',
       code: '02',
       stage: 'Sprouted',
-      title: 'Total Opportunity',
-      value: metrics.totalOpportunities,
+      title: 'Initial Connect',
+      value: metrics.initialConnect,
       icon: Target,
       accent: palette.amber,
       growth: 0,
       onClick: null
     },
     {
-      key: 'deals',
+      key: 'scheduledDemo',
       code: '03',
       stage: 'Rooted',
-      title: 'Total Deals',
-      value: metrics.deals,
+      title: 'Scheduled Demo',
+      value: metrics.scheduledDemo,
       icon: IndianRupee,
       accent: palette.slate,
       growth: metrics.dealsGrowth,
       onClick: null
     },
     {
-      key: 'closedWonDeals',
+      key: 'initialProposal',
       code: '04',
       stage: 'Harvested',
-      title: 'Closed Won Deals',
-      value: metrics.closedWonDeals,
+      title: 'Initial Proposal',
+      value: metrics.initialProposal,
       icon: CheckCircle,
       accent: palette.growth,
       growth: 0,
       onClick: null
     },
     {
-      key: 'invoiced',
+      key: 'negotiation',
       code: '05',
       stage: 'Invoiced',
-      title: 'Invoiced + Paid',
-      value: metrics.invoiced,
+      title: 'Negotiation',
+      value: metrics.negotiation,
       icon: FileText,
       accent: palette.amberDeep,
       growth: 0,
       onClick: null
     },
     {
-      key: 'paid',
+      key: 'closedWonDeals',
       code: '06',
       stage: 'Paid',
-      title: 'Paid',
-      value: metrics.paid,
+      title: 'Closed Won Deals',
+      value: metrics.closedWonDeals,
       icon: IndianRupee,
       accent: palette.teal,
       growth: 0,
@@ -310,11 +432,11 @@ export default function OperationDashboard({ user, onPageChange }) {
 
   const funnelSteps = [
     { label: 'Sown', sub: 'Leads', value: metrics.leads, accent: palette.pine },
-    { label: 'Sprouted', sub: 'Total Opportunity', value: metrics.totalOpportunities, accent: palette.amber },
-    { label: 'Rooted', sub: 'Total Deals', value: metrics.deals, accent: palette.slate },
-    { label: 'Harvested', sub: 'Closed Won Deals', value: metrics.closedWonDeals, accent: palette.growth },
-    { label: 'Invoiced', sub: 'Invoiced + Paid', value: metrics.invoiced, accent: palette.amberDeep },
-    { label: 'Paid', sub: 'Paid', value: metrics.paid, accent: palette.teal },
+    { label: 'Sprouted', sub: 'Initial Connect', value: metrics.initialConnect, accent: palette.amber },
+    { label: 'Rooted', sub: 'Scheduled Demo', value: metrics.scheduledDemo, accent: palette.slate },
+    { label: 'Harvested', sub: 'Initial Proposal', value: metrics.initialProposal, accent: palette.growth },
+    { label: 'Invoiced', sub: 'Negotiation', value: metrics.negotiation, accent: palette.amberDeep },
+    { label: 'Paid', sub: 'Closed Won Deals', value: metrics.closedWonDeals, accent: palette.teal },
   ];
   const funnelBase = Math.max(metrics.leads, 1);
 
@@ -326,9 +448,26 @@ export default function OperationDashboard({ user, onPageChange }) {
         .fr-body { font-family: var(--font-display), Georgia, serif; }
         .fr-mono { font-family: var(--font-mono), monospace; }
 
+        /* Base Animations */
         @keyframes frFadeUp {
           from { opacity: 0; transform: translateY(10px); }
           to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes frFadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes frSlideInRight {
+          from { opacity: 0; transform: translateX(20px); }
+          to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes frSlideInDown {
+          from { opacity: 0; transform: translateY(-10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes frScaleIn {
+          from { opacity: 0; transform: scale(0.95); }
+          to { opacity: 1; transform: scale(1); }
         }
         @keyframes frPulse {
           0%, 100% { opacity: 1; }
@@ -338,6 +477,23 @@ export default function OperationDashboard({ user, onPageChange }) {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
         }
+        @keyframes frShimmer {
+          0% { background-position: -200% 0; }
+          100% { background-position: 200% 0; }
+        }
+        @keyframes frGlow {
+          0%, 100% { box-shadow: 0 0 5px rgba(61, 131, 97, 0.3); }
+          50% { box-shadow: 0 0 20px rgba(61, 131, 97, 0.6); }
+        }
+        @keyframes frFloat {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-5px); }
+        }
+        @keyframes frRipple {
+          0% { transform: scale(0); opacity: 1; }
+          100% { transform: scale(4); opacity: 0; }
+        }
+
         .fr-spin { animation: frSpin 1s linear infinite; }
         .fr-card {
           animation: frFadeUp 0.5s ease both;
@@ -349,102 +505,350 @@ export default function OperationDashboard({ user, onPageChange }) {
           transform: translate(2px, -2px);
           opacity: 1;
         }
+
+        /* Glassmorphism Card Style */
+        .glass-card {
+          background: rgba(255, 255, 255, 0.85);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          border: 1px solid rgba(255, 255, 255, 0.3);
+          box-shadow: 0 4px 24px rgba(22, 36, 28, 0.06);
+        }
+
+        /* Gradient Backgrounds */
+        .gradient-bg {
+          background: linear-gradient(135deg, rgba(61, 131, 97, 0.1) 0%, rgba(201, 138, 44, 0.05) 100%);
+        }
+
+        /* Button Animations */
+        .btn-animated {
+          position: relative;
+          overflow: hidden;
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-animated::before {
+          content: '';
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: 0;
+          height: 0;
+          background: rgba(255, 255, 255, 0.2);
+          border-radius: 50%;
+          transform: translate(-50%, -50%);
+          transition: width 0.6s, height 0.6s;
+        }
+        .btn-animated:hover::before {
+          width: 300px;
+          height: 300px;
+        }
+        .btn-animated:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Filter Panel Animation */
+        .filter-panel {
+          animation: frSlideInRight 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Funnel Stage Animation */
+        .funnel-stage {
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .funnel-stage:hover {
+          transform: scale(1.03);
+          filter: brightness(1.1);
+        }
+
+        /* Metric Counter Animation */
+        .counter-animate {
+          animation: countUp 0.5s ease-out forwards;
+        }
+
+        /* Table Row Animation */
+        .table-row-animate {
+          animation: frFadeIn 0.3s ease forwards;
+        }
+
+        /* Shimmer Effect for Loading */
+        .shimmer {
+          background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+          background-size: 200% 100%;
+          animation: frShimmer 1.5s infinite;
+        }
+
+        /* Glow Effect for Active Elements */
+        .glow-effect {
+          animation: frGlow 2s ease-in-out infinite;
+        }
+
+        /* Floating Animation */
+        .float-animation {
+          animation: frFloat 3s ease-in-out infinite;
+        }
+
+        /* Staggered Animation Delays */
+        .stagger-1 { animation-delay: 0.05s; }
+        .stagger-2 { animation-delay: 0.1s; }
+        .stagger-3 { animation-delay: 0.15s; }
+        .stagger-4 { animation-delay: 0.2s; }
+        .stagger-5 { animation-delay: 0.25s; }
+        .stagger-6 { animation-delay: 0.3s; }
+        .stagger-7 { animation-delay: 0.35s; }
+
+        /* Smooth Scroll */
+        .smooth-scroll {
+          scroll-behavior: smooth;
+        }
+
+        /* Custom Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: #f1f1f1;
+          border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background: #c1c1c1;
+          border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background: #a1a1a1;
+        }
+
+        /* Hover Lift Effect */
+        .hover-lift {
+          transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .hover-lift:hover {
+          transform: translateY(-4px);
+          box-shadow: 0 12px 28px rgba(22, 36, 28, 0.12);
+        }
+
+        /* Icon Bounce */
+        .icon-bounce:hover {
+          animation: frFloat 0.5s ease-in-out;
+        }
+
+        /* Show arrow on hover */
+        .btn-animated:hover .arrow-icon {
+          opacity: 1;
+          transform: translateX(0);
+        }
+
+        /* Number count animation */
+        @keyframes countUp {
+          from { opacity: 0; transform: translateY(5px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .count-up {
+          animation: countUp 0.4s ease-out forwards;
+        }
+
+        /* Selected funnel stage pulse animation */
+        @keyframes selectedPulse {
+          0%, 100% { box-shadow: 0 20px 48px rgba(61, 131, 97, 0.6), 0 0 0 4px rgba(61, 131, 97, 0.5), 0 0 60px rgba(61, 131, 97, 0.3); }
+          50% { box-shadow: 0 20px 48px rgba(61, 131, 97, 0.6), 0 0 0 6px rgba(61, 131, 97, 0.7), 0 0 80px rgba(61, 131, 97, 0.4); }
+        }
+        .funnel-stage-selected {
+          animation: selectedPulse 2.5s ease-in-out infinite;
+        }
+
+        /* Deal amount grid layout */
+        .op-deal-amount-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+          gap: 16px;
+        }
+
+        /* Funnel overview container */
+        .op-funnel-overview-container {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 20px;
+          margin-bottom: 28px;
+        }
+
+        @media (max-width: 1024px) {
+          .op-funnel-overview-container {
+            grid-template-columns: 1fr;
+          }
+        }
       `}</style>
 
       {/* Header */}
-      <div className="topbar" style={{ borderBottom: `1px solid ${palette.border}` }}>
+      <div className="topbar" style={{
+        borderBottom: `1px solid ${palette.border}`,
+        background: 'rgba(255, 255, 255, 0.9)',
+        backdropFilter: 'blur(10px)'
+      }}>
         <div className="tb-left">
-          <div className="tb-page fr-body" style={{ fontWeight: 600, color: palette.ink }}>Dashboard</div>
+          <div className="tb-page fr-body" style={{
+            fontWeight: 600,
+            color: palette.ink,
+            fontSize: '18px',
+            letterSpacing: '-0.3px'
+          }}>Dashboard</div>
         </div>
-        <div className="tb-right" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="tb-right" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div
-            className="fr-mono"
+            className="fr-mono hover-lift"
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
+              gap: '8px',
               fontSize: '12px',
               color: palette.inkSoft,
-              padding: '6px 10px',
+              padding: '8px 14px',
               borderRadius: '999px',
               border: `1px solid ${palette.border}`,
-              background: palette.surface
+              background: palette.surface,
+              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+              cursor: 'default'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.borderColor = palette.growth;
+              e.currentTarget.style.background = 'rgba(240, 253, 244, 0.5)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.borderColor = palette.border;
+              e.currentTarget.style.background = palette.surface;
             }}
           >
             <span
               className="fr-live-dot"
               style={{
-                width: '6px',
-                height: '6px',
+                width: '8px',
+                height: '8px',
                 borderRadius: '999px',
                 background: palette.growth,
-                display: 'inline-block'
+                display: 'inline-block',
+                boxShadow: '0 0 8px rgba(61, 131, 97, 0.5)'
               }}
             />
             {formatTimeAgo(lastUpdated)}
           </div>
           <button
-            onClick={() => onPageChange('all-sales-data')}
-            className="fr-body"
+            onClick={() => setShowFilter(!showFilter)}
+            className="btn-animated fr-body"
             style={{
-              padding: '8px 16px',
-              backgroundColor: palette.growth,
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '8px',
+              padding: '10px 18px',
+              backgroundColor: isFilterApplied ? palette.pine : 'transparent',
+              color: isFilterApplied ? '#ffffff' : palette.inkSoft,
+              border: `1px solid ${isFilterApplied ? palette.pine : palette.border}`,
+              borderRadius: '10px',
               cursor: 'pointer',
               fontSize: '13px',
               fontWeight: 600,
               display: 'flex',
               alignItems: 'center',
-              gap: '6px'
+              gap: '8px',
+              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+              boxShadow: isFilterApplied ? '0 4px 12px rgba(47, 82, 51, 0.25)' : 'none'
             }}
           >
-            View All Sales Data
+            <Filter size={15} className="icon-bounce" />
+            Filter
           </button>
+          {isFilterApplied && (
+            <button
+              onClick={handleClearFilter}
+              className="btn-animated fr-body"
+              style={{
+                padding: '10px 18px',
+                backgroundColor: 'transparent',
+                color: palette.rust,
+                border: `1px solid ${palette.rust}`,
+                borderRadius: '10px',
+                cursor: 'pointer',
+                fontSize: '13px',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+              }}
+            >
+              Clear Filter
+            </button>
+          )}
           <button
             onClick={handleRefresh}
             disabled={refreshing}
-            className="fr-body"
+            className="btn-animated fr-body"
             style={{
-              padding: '8px 16px',
+              padding: '10px 18px',
               backgroundColor: palette.ink,
               color: '#ffffff',
               border: 'none',
-              borderRadius: '8px',
+              borderRadius: '10px',
               cursor: refreshing ? 'not-allowed' : 'pointer',
               fontSize: '13px',
               fontWeight: 600,
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
-              opacity: refreshing ? 0.7 : 1
+              gap: '8px',
+              opacity: refreshing ? 0.7 : 1,
+              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+              boxShadow: '0 4px 12px rgba(22, 36, 28, 0.2)'
             }}
           >
-            <RefreshCw size={14} className={refreshing ? 'fr-spin' : ''} />
+            <RefreshCw size={15} className={refreshing ? 'fr-spin' : 'icon-bounce'} />
             {refreshing ? 'Refreshing' : 'Refresh'}
           </button>
         </div>
       </div>
 
-      <div className="content-area">
-        <div className="sa-container">
+      <div className="content-area smooth-scroll">
+        <div className="sa-container" style={{ animation: 'frFadeIn 0.4s ease' }}>
 
           {/* Field Report header band */}
           <div
+            className="glass-card hover-lift"
             style={{
               position: 'relative',
               overflow: 'hidden',
-              borderRadius: '12px',
-              background: 'linear-gradient(225deg, #ffffff 0%, #ffffff 100%)',
-              padding: '12px',
-              marginBottom: '4px'
+              borderRadius: '16px',
+              background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(240, 253, 244, 0.85) 100%)',
+              padding: '20px 24px',
+              marginBottom: '16px',
+              border: '1px solid rgba(61, 131, 97, 0.15)'
             }}
           >
+            {/* Decorative gradient blobs */}
+            <div
+              style={{
+                position: 'absolute',
+                top: '-50%',
+                right: '-20%',
+                width: '300px',
+                height: '300px',
+                background: 'radial-gradient(circle, rgba(61, 131, 97, 0.15) 0%, transparent 70%)',
+                borderRadius: '50%',
+                filter: 'blur(40px)',
+                pointerEvents: 'none'
+              }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                bottom: '-60%',
+                left: '-10%',
+                width: '250px',
+                height: '250px',
+                background: 'radial-gradient(circle, rgba(201, 138, 44, 0.1) 0%, transparent 70%)',
+                borderRadius: '50%',
+                filter: 'blur(35px)',
+                pointerEvents: 'none'
+              }}
+            />
+
             {/* Contour-line motif */}
             <svg
               width="480" height="240" viewBox="0 0 480 240"
-              style={{ position: 'absolute', top: '-40px', right: '-40px', opacity: 0.14, pointerEvents: 'none' }}
+              style={{ position: 'absolute', top: '-40px', right: '-40px', opacity: 0.12, pointerEvents: 'none' }}
             >
               {[0, 1, 2, 3, 4, 5].map((i) => (
                 <path
@@ -458,16 +862,28 @@ export default function OperationDashboard({ user, onPageChange }) {
             </svg>
 
             <div style={{ position: 'relative', zIndex: 1 }}>
-              
-              <h1
+              <div
                 className="fr-display"
-                style={{ color: '#1a1c17', fontSize: '30px', fontWeight: 500, margin: 0, lineHeight: 1.2 }}
+                style={{
+                  color: palette.ink,
+                  fontSize: '32px',
+                  fontWeight: 600,
+                  margin: 0,
+                  lineHeight: 1.2,
+                  letterSpacing: '-0.5px'
+                }}
               >
-                Welcome ..! {displayName}
-              </h1>
+                Welcome, {displayName}
+              </div>
               <p
                 className="fr-body"
-                style={{ color: '#2b2a29', fontSize: '14px', marginTop: '8px', maxWidth: '480px' }}
+                style={{
+                  color: palette.inkSoft,
+                  fontSize: '15px',
+                  marginTop: '10px',
+                  maxWidth: '500px',
+                  lineHeight: 1.5
+                }}
               >
                 Your pipeline, tracked the way a season grows — from the first lead
                 sown to the invoice that closes the cycle.
@@ -481,47 +897,71 @@ export default function OperationDashboard({ user, onPageChange }) {
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: '64px',
+    padding: '80px',
     color: palette.inkSoft
   }}>
     <div style={{ textAlign: 'center' }}>
-      <RefreshCw size={28} className="fr-spin" style={{ margin: '0 auto 12px', display: 'block' }} />
-      <p className="fr-body" style={{ fontSize: '14px' }}>Reading the field…</p>
+      <div style={{
+        position: 'relative',
+        width: '60px',
+        height: '60px',
+        margin: '0 auto 20px'
+      }}>
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          borderRadius: '50%',
+          border: '3px solid',
+          borderColor: `${palette.growth}30`,
+          borderTopColor: palette.growth,
+          animation: 'frSpin 1s linear infinite'
+        }} />
+        <div style={{
+          position: 'absolute',
+          inset: '8px',
+          borderRadius: '50%',
+          border: '2px solid',
+          borderColor: `${palette.amber}30`,
+          borderBottomColor: palette.amber,
+          animation: 'frSpin 1.5s linear infinite reverse'
+        }} />
+      </div>
+      <p className="fr-body" style={{ fontSize: '15px', color: palette.inkSoft, fontWeight: 500 }}>
+        Reading the field…
+      </p>
+      <p className="fr-mono" style={{ fontSize: '12px', color: palette.inkFaint, marginTop: '4px' }}>
+        Gathering your pipeline data
+      </p>
     </div>
   </div>
 ) : (
   <>
-    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px', marginTop: '0' }}>
-      <div style={{ position: 'relative' }}>
-        <button
-          onClick={() => setShowFilter(!showFilter)}
+    {showFilter && (
+      <React.Fragment>
+        <div
+          onClick={() => setShowFilter(false)}
           style={{
-            background: 'transparent',
-            border: 'none',
-            cursor: 'pointer',
-            padding: '4px',
-            display: 'flex',
-            alignItems: 'center',
-            borderRadius: '6px',
-            transition: 'background-color 0.2s ease'
-          }}
-          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = `${palette.pine}15`}
-          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-        >
-          <Filter size={20} color={palette.inkSoft} strokeWidth={2} />
-        </button>
-
-        {showFilter && (
-          <div style={{
             position: 'fixed',
-            top: '80px',
-            right: '40px',
-            background: palette.surface,
+            inset: 0,
+            background: 'rgba(22, 36, 28, 0.15)',
+            backdropFilter: 'blur(2px)',
+            zIndex: 99,
+            animation: 'frFadeIn 0.2s ease'
+          }}
+        />
+        <div
+          className="glass-card filter-panel"
+          style={{
+            position: 'fixed',
+            top: '70px',
+            right: '30px',
+            background: 'rgba(255, 255, 255, 0.95)',
+            backdropFilter: 'blur(16px)',
             border: `1px solid ${palette.border}`,
-            borderRadius: '12px',
-            padding: '20px',
-            width: '320px',
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)',
+            borderRadius: '16px',
+            padding: '24px',
+            width: '340px',
+            boxShadow: '0 8px 32px rgba(22, 36, 28, 0.12)',
             zIndex: 100
           }}>
             <div style={{ marginBottom: '16px' }}>
@@ -537,51 +977,57 @@ export default function OperationDashboard({ user, onPageChange }) {
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button
                   onClick={() => setFilterType('month')}
+                  className="btn-animated"
                   style={{
-                    padding: '8px 12px',
+                    padding: '10px 14px',
                     border: `1px solid ${filterType === 'month' ? palette.pine : palette.border}`,
-                    backgroundColor: filterType === 'month' ? `${palette.pine}15` : palette.surface,
+                    backgroundColor: filterType === 'month' ? `${palette.pine}18` : palette.surface,
                     color: filterType === 'month' ? palette.pine : palette.ink,
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     cursor: 'pointer',
                     fontSize: '13px',
-                    fontWeight: 500,
-                    transition: 'all 0.2s ease',
-                    flex: 1
+                    fontWeight: 600,
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    flex: 1,
+                    boxShadow: filterType === 'month' ? `0 0 0 3px ${palette.pine}20` : 'none'
                   }}
                 >
                   Month
                 </button>
                 <button
                   onClick={() => setFilterType('financial_year')}
+                  className="btn-animated"
                   style={{
-                    padding: '8px 12px',
+                    padding: '10px 14px',
                     border: `1px solid ${filterType === 'financial_year' ? palette.pine : palette.border}`,
-                    backgroundColor: filterType === 'financial_year' ? `${palette.pine}15` : palette.surface,
+                    backgroundColor: filterType === 'financial_year' ? `${palette.pine}18` : palette.surface,
                     color: filterType === 'financial_year' ? palette.pine : palette.ink,
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     cursor: 'pointer',
                     fontSize: '13px',
-                    fontWeight: 500,
-                    transition: 'all 0.2s ease',
-                    flex: 1
+                    fontWeight: 600,
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    flex: 1,
+                    boxShadow: filterType === 'financial_year' ? `0 0 0 3px ${palette.pine}20` : 'none'
                   }}
                 >
                   Financial Year
                 </button>
                 <button
                   onClick={() => setFilterType('custom')}
+                  className="btn-animated"
                   style={{
-                    padding: '8px 12px',
+                    padding: '10px 14px',
                     border: `1px solid ${filterType === 'custom' ? palette.pine : palette.border}`,
-                    backgroundColor: filterType === 'custom' ? `${palette.pine}15` : palette.surface,
+                    backgroundColor: filterType === 'custom' ? `${palette.pine}18` : palette.surface,
                     color: filterType === 'custom' ? palette.pine : palette.ink,
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     cursor: 'pointer',
                     fontSize: '13px',
-                    fontWeight: 500,
-                    transition: 'all 0.2s ease',
-                    flex: 1
+                    fontWeight: 600,
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    flex: 1,
+                    boxShadow: filterType === 'custom' ? `0 0 0 3px ${palette.pine}20` : 'none'
                   }}
                 >
                   Custom
@@ -764,18 +1210,20 @@ export default function OperationDashboard({ user, onPageChange }) {
               </div>
             )}
 
-            <div style={{ marginTop: '16px', display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+            <div style={{ marginTop: '20px', display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button
                 onClick={() => setShowFilter(false)}
+                className="btn-animated"
                 style={{
-                  padding: '6px 12px',
+                  padding: '10px 18px',
                   border: `1px solid ${palette.border}`,
                   backgroundColor: palette.surface,
                   color: palette.ink,
-                  borderRadius: '6px',
+                  borderRadius: '8px',
                   cursor: 'pointer',
                   fontSize: '13px',
-                  fontWeight: 500
+                  fontWeight: 600,
+                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
                 }}
               >
                 Cancel
@@ -808,191 +1256,587 @@ export default function OperationDashboard({ user, onPageChange }) {
 
                   console.log('Apply filter:', { filterType, filterParams });
                   await fetchDashboardData(filterParams);
+                  setIsFilterApplied(true);
                   setShowFilter(false);
+                  toast.success('Filter applied');
                 }}
+                className="btn-animated"
                 style={{
-                  padding: '6px 12px',
+                  padding: '10px 18px',
                   border: `1px solid ${palette.pine}`,
                   backgroundColor: palette.pine,
                   color: '#ffffff',
-                  borderRadius: '6px',
+                  borderRadius: '8px',
                   cursor: 'pointer',
                   fontSize: '13px',
-                  fontWeight: 500
+                  fontWeight: 600,
+                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                  boxShadow: '0 4px 12px rgba(47, 82, 51, 0.25)'
                 }}
               >
                 Apply
               </button>
             </div>
           </div>
-        )}
-      </div>
-      <h2
-        className="fr-display"
+      </React.Fragment>
+      )}
+
+    {/* Funnel Overview Section */}
+    <div>
+    <h2
+      className="fr-display"
+      style={{
+        fontSize: '24px',
+        fontWeight: 600,
+        color: palette.ink,
+        marginBottom: '24px',
+        marginTop: '0',
+        letterSpacing: '-0.5px',
+        animation: 'frFadeUp 0.5s ease'
+      }}
+    >
+      Funnel Overview
+    </h2>
+    <div className="op-funnel-overview-container">
+      {/* Left: Funnel Visualization */}
+      <div
+        className="glass-card hover-lift"
         style={{
-          fontSize: '20px',
-          fontWeight: 500,
-          color: palette.ink,
-          margin: '0'
-        }}
-      >
-        Lead Data Summary
-      </h2>
-    </div>
-    <div className="op-dashboard-grid">
-      {dashboardCards.map((card, index) => {
-        const Icon = card.icon;
-        const barWidth = Math.min(100, (card.value / funnelBase) * 100);
-        const isBaseline = card.key === 'leads';
-        const showsConversion = card.key !== 'assignedToGreenTeam';
-
-        // Calculate conversion rate based on card type
-        let conversionRate = 0;
-        if (card.key === 'deals') {
-          conversionRate = calculateConversionRate(card.value, metrics.totalOpportunities);
-        } else if (card.key === 'closedWonDeals') {
-          conversionRate = calculateConversionRate(card.value, metrics.deals);
-        } else if (card.key === 'invoiced') {
-          conversionRate = calculateConversionRate(card.value, metrics.closedWonDeals);
-        } else if (card.key === 'paid') {
-          conversionRate = calculateConversionRate(card.value, metrics.invoiced);
-        } else if (card.key === 'totalOpportunities') {
-          conversionRate = calculateConversionRate(card.value, metrics.leads);
-        }
-
-        return (
-          <div
-            key={card.key}
-            className="fr-card"
-            onClick={card.onClick}
+          background: 'rgba(255, 255, 255, 0.9)',
+          backdropFilter: 'blur(12px)',
+          borderRadius: '16px',
+          padding: '24px',
+          border: `1px solid ${palette.border}`,
+          boxShadow: '0 4px 20px rgba(22, 36, 28, 0.06)'
+        }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+          <h3
+            className="fr-display"
             style={{
-              animationDelay: `${index * 0.05}s`,
-              background: palette.surface,
-              borderRadius: '12px',
-              padding: '18px 20px 20px',
-              border: `1px solid #b3b4b4`,
-              cursor: card.onClick ? 'pointer' : 'default',
-              transition: 'transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease',
-              position: 'relative'
+              fontSize: '16px',
+              fontWeight: 500,
+              color: palette.ink,
+              margin: 0
+            }}
+          >
+            Funnel Overview
+          </h3>
+          <button
+            onClick={() => onPageChange('all-sales-data', null, currentFilterParams)}
+            className="btn-animated fr-body"
+            style={{
+              padding: '8px 16px',
+              backgroundColor: palette.growth,
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontSize: '12px',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+              boxShadow: '0 4px 12px rgba(61, 131, 97, 0.25)'
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'translateY(-3px)';
-              e.currentTarget.style.boxShadow = '0 10px 24px rgba(22, 36, 28, 0.08)';
-              e.currentTarget.style.backgroundColor = '#f0fdf4';
-              e.currentTarget.style.borderColor = '#86efac';
+              e.currentTarget.style.transform = 'translateY(-2px)';
+              e.currentTarget.style.boxShadow = '0 6px 16px rgba(61, 131, 97, 0.35)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = 'none';
-              e.currentTarget.style.backgroundColor = palette.surface;
-              e.currentTarget.style.borderColor = palette.border;
+              e.currentTarget.style.boxShadow = '0 4px 12px rgba(61, 131, 97, 0.25)';
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <div
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '8px',
-                  background: `${card.accent}1A`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <Icon size={16} color={card.accent} />
-              </div>
+            Detailed Data
+            <ArrowUpRight size={14} />
+          </button>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0', padding: '10px 0' }}>
+          {(() => {
+            // Get all stage values with their API parameters
+            const allStages = [
+              { label: 'Lead Generation', value: metrics.leads, accent: palette.pine, param: 'total_leads' },
+              { label: 'Initial Connect', value: metrics.initialConnect, accent: palette.amber, param: 'initial_connect' },
+              { label: 'Scheduled Demo', value: metrics.scheduledDemo, accent: palette.slate, param: 'scheduled_demo' },
+              { label: 'Initial Proposal', value: metrics.initialProposal, accent: palette.growth, param: 'initial_proposal' },
+              { label: 'Negotiation', value: metrics.negotiation, accent: palette.amberDeep, param: 'negotiation' },
+              { label: 'Closed Won Deals', value: metrics.closedWonDeals, accent: palette.teal, param: 'closed_won_deals' },
+              { label: 'Assign to Green Team', value: metrics.assignedToGreenTeam, accent: palette.growth, param: 'green_team_assigned' }
+            ];
 
-              {showsConversion && (
-                <div
-                  className="fr-mono"
-                  style={{
-                    fontSize: '13px',
-                    fontWeight: 700,
-                    color: card.accent,
-                    background: `${card.accent}14`,
-                    padding: '3px 8px',
-                    borderRadius: '999px',
-                    whiteSpace: 'nowrap',
-                    lineHeight: 1.4
-                  }}
-                >
-                  {isBaseline ? 'BASELINE' : `${conversionRate}%`}
+            // Sort values in descending order to determine rank
+            const sortedValues = [...allStages].sort((a, b) => b.value - a.value);
+
+            // Create a map of value to its rank-based percentage
+            // Stages with the same value get the same width
+            const valueToWidth = {};
+
+            // Group unique values and assign ranks
+            const uniqueValues = [...new Set(sortedValues.map(s => s.value))].sort((a, b) => b - a);
+            uniqueValues.forEach((value, rank) => {
+              valueToWidth[value] = 100 - (rank * 10); // 100%, 90%, 80%, etc.
+            });
+
+            return allStages.map((stage, index) => {
+              const prevValue = index === 0 ? stage.value : allStages[index - 1].value;
+              // Calculate percentage: current stage / previous stage * 100
+              const conversionRate = prevValue > 0 ? ((stage.value / prevValue) * 100).toFixed(1) : 0;
+              // For first stage, don't show percentage as it's the baseline
+              const showPercentage = index > 0;
+              // Get width based on value rank (largest = 100%, second = 90%, etc.)
+              const scaledWidth = valueToWidth[stage.value] || 40;
+              const isSelected = selectedFunnelStage === stage.label;
+              const hasSelection = selectedFunnelStage !== null;
+
+              return (
+                <div key={stage.label} style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '4px' }}>
+                  <div
+                    onClick={() => fetchFunnelStageData(stage.param, stage.label)}
+                    className={`funnel-stage ${isSelected ? 'funnel-stage-selected' : ''}`}
+                    style={{
+                      width: `${scaledWidth}%`,
+                      background: isSelected ? `linear-gradient(135deg, ${stage.accent} 0%, ${stage.accent}DD 100%)` : stage.accent,
+                      padding: '12px 18px',
+                      textAlign: 'center',
+                      position: 'relative',
+                      transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+                      clipPath: 'polygon(0 0, 100% 0, 95% 100%, 5% 100%)',
+                      minHeight: '50px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      cursor: 'pointer',
+                      boxShadow: isSelected ? `0 20px 48px ${stage.accent}60, 0 0 0 4px ${stage.accent}50, 0 0 60px ${stage.accent}30` : '0 2px 8px rgba(0,0,0,0.1)',
+                      transform: isSelected ? 'scale(1.12)' : (hasSelection && !isSelected ? 'scale(0.95)' : 'scale(1)'),
+                      border: isSelected ? `3px solid ${stage.accent}` : 'none',
+                      opacity: hasSelection && !isSelected ? 0.4 : 1,
+                      filter: hasSelection && !isSelected ? 'grayscale(40%)' : 'none',
+                      zIndex: isSelected ? 10 : 1
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!isSelected && !hasSelection) {
+                        e.currentTarget.style.background = `${stage.accent}E8`;
+                        e.currentTarget.style.transform = 'scale(1.03)';
+                        e.currentTarget.style.boxShadow = `0 6px 20px ${stage.accent}35`;
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!isSelected && !hasSelection) {
+                        e.currentTarget.style.background = stage.accent;
+                        e.currentTarget.style.transform = 'scale(1)';
+                        e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.1)';
+                      }
+                    }}
+                  >
+                    <div className="fr-mono" style={{ fontSize: '16px', fontWeight: 600, color: '#fff', marginBottom: '2px' }}>
+                      {formatNumber(stage.value)}
+                    </div>
+                    <div className="fr-body" style={{ fontSize: '10px', color: 'rgba(255,255,255,0.9)', fontWeight: 500 }}>
+                      {stage.label}
+                    </div>
+                    {showPercentage && (
+                      <div className="fr-mono" style={{ fontSize: '12px', fontWeight: 600, color: 'rgba(255,255,255,0.85)', marginTop: '2px', whiteSpace: 'nowrap' }}>
+                        {conversionRate}% of previous
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            });
+          })()}
+        </div>
+      </div>
+
+      {/* Right: Summary and Stage Values */}
+      {!selectedFunnelStage && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {/* Summary Card */}
+          <div
+            className="glass-card hover-lift"
+            style={{
+              background: 'rgba(255, 255, 255, 0.9)',
+              backdropFilter: 'blur(12px)',
+              borderRadius: '16px',
+              padding: '20px',
+              border: `1px solid ${palette.border}`,
+              boxShadow: '0 4px 20px rgba(22, 36, 28, 0.06)'
+            }}>
+            <h3
+              className="fr-display"
+              style={{
+                fontSize: '16px',
+                fontWeight: 500,
+                color: palette.ink,
+                marginBottom: '16px'
+              }}
+            >
+              Summary
+            </h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="fr-body" style={{ fontSize: '13px', color: palette.inkSoft }}>Total Accounts</span>
+                <span className="fr-mono" style={{ fontSize: '15px', fontWeight: 600, color: palette.ink }}>
+                  {formatNumber(summaryData.total_accounts)}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="fr-body" style={{ fontSize: '13px', color: palette.inkSoft }}>Overall conversion</span>
+                <span className="fr-mono" style={{ fontSize: '15px', fontWeight: 600, color: palette.growth }}>
+                  {summaryData.overall_conversion > 0 ? `${summaryData.overall_conversion.toFixed(1)}%` : `${(metrics.leads > 0 ? ((metrics.assignedToGreenTeam / metrics.leads) * 100).toFixed(1) : 0)}%`}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="fr-body" style={{ fontSize: '13px', color: palette.inkSoft }}>Total not converted</span>
+                <span className="fr-mono" style={{ fontSize: '15px', fontWeight: 600, color: palette.rust }}>
+                  {formatNumber(summaryData.total_not_converted > 0 ? summaryData.total_not_converted : Math.max(0, metrics.leads - metrics.assignedToGreenTeam))}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="fr-body" style={{ fontSize: '13px', color: palette.inkSoft }}>Largest drop-off</span>
+                <span className="fr-mono" style={{ fontSize: '15px', fontWeight: 600, color: palette.amber }}>
+                  {summaryData.largest_drop_off > 0 ? `${summaryData.largest_drop_off.toFixed(0)}%` : (() => {
+                    const stages = [
+                      { name: 'Lead Generation → Initial Connect', prev: metrics.leads, curr: metrics.initialConnect },
+                      { name: 'Initial Connect → Scheduled Demo', prev: metrics.initialConnect, curr: metrics.scheduledDemo },
+                      { name: 'Scheduled Demo → Initial Proposal', prev: metrics.scheduledDemo, curr: metrics.initialProposal },
+                      { name: 'Initial Proposal → Negotiation', prev: metrics.initialProposal, curr: metrics.negotiation },
+                      { name: 'Negotiation → Closed Won', prev: metrics.negotiation, curr: metrics.closedWonDeals },
+                      { name: 'Closed Won → Green Team', prev: metrics.closedWonDeals, curr: metrics.assignedToGreenTeam }
+                    ];
+                    let maxDrop = { rate: 0, name: 'N/A' };
+                    stages.forEach(stage => {
+                      if (stage.prev > 0) {
+                        const dropRate = 100 - ((stage.curr / stage.prev) * 100);
+                        if (dropRate > maxDrop.rate) {
+                          maxDrop = { rate: dropRate, name: stage.name };
+                        }
+                      }
+                    });
+                    return `${maxDrop.rate.toFixed(0)}%`;
+                  })()}
+                </span>
+              </div>
+              {summaryData.largest_drop_off_stage && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="fr-body" style={{ fontSize: '13px', color: palette.inkSoft }}>Drop-off stage</span>
+                  <span className="fr-body" style={{ fontSize: '14px', fontWeight: 600, color: palette.ink, textAlign: 'right', maxWidth: '60%' }}>
+                    {summaryData.largest_drop_off_stage}
+                  </span>
                 </div>
               )}
             </div>
+          </div>
 
-            <div
-              className="fr-mono"
-              style={{ fontSize: '30px', fontWeight: 600, color: palette.ink, marginTop: '14px', lineHeight: 1 }}
+          {/* Stage Values Card */}
+          <div
+            className="glass-card hover-lift"
+            style={{
+              background: 'rgba(255, 255, 255, 0.9)',
+              backdropFilter: 'blur(12px)',
+              borderRadius: '16px',
+              padding: '20px',
+              border: `1px solid ${palette.border}`,
+              flex: 1,
+              boxShadow: '0 4px 20px rgba(22, 36, 28, 0.06)'
+            }}>
+            <h3
+              className="fr-display"
+              style={{
+                fontSize: '16px',
+                fontWeight: 500,
+                color: palette.ink,
+                marginBottom: '16px'
+              }}
             >
-              {formatNumber(card.value)}
+              Stage values
+            </h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              {[
+                { label: 'Lead Generation', value: metrics.leads },
+                { label: 'Initial Connect', value: metrics.initialConnect },
+                { label: 'Scheduled Demo', value: metrics.scheduledDemo },
+                { label: 'Initial Proposal', value: metrics.initialProposal },
+                { label: 'Negotiation', value: metrics.negotiation },
+                { label: 'Closed Won', value: metrics.closedWonDeals },
+                { label: 'Green Team', value: metrics.assignedToGreenTeam }
+              ].map((stage, idx) => (
+                <div
+                  key={stage.label}
+                  className="hover-lift stagger-1"
+                  style={{
+                    padding: '12px 14px',
+                    background: 'linear-gradient(135deg, rgba(245, 247, 241, 0.8) 0%, rgba(255, 255, 255, 0.9) 100%)',
+                    borderRadius: '10px',
+                    border: `1px solid ${palette.border}`,
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    animationDelay: `${idx * 0.05}s`
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.borderColor = palette.pine;
+                    e.currentTarget.style.background = 'rgba(240, 253, 244, 0.8)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.borderColor = palette.border;
+                    e.currentTarget.style.background = 'linear-gradient(135deg, rgba(245, 247, 241, 0.8) 0%, rgba(255, 255, 255, 0.9) 100%)';
+                  }}
+                >
+                  <div className="fr-body" style={{ fontSize: '12px', color: palette.inkSoft, marginBottom: '4px', fontWeight: 500 }}>
+                    {stage.label}
+                  </div>
+                  <div className="fr-mono counter-animate" style={{ fontSize: '16px', fontWeight: 700, color: palette.ink }}>
+                    {formatNumber(stage.value)}
+                  </div>
+                </div>
+              ))}
             </div>
+          </div>
+        </div>
+      )}
 
-            <div className="fr-body" style={{ fontSize: '13px', color: palette.inkSoft, marginTop: '6px', fontWeight: 500 }}>
-              {card.title}
-              {showsConversion && !isBaseline && (
-                <span style={{ color: palette.inkFaint, fontWeight: 400 }}> </span>
-              )}
-            </div>
-
-            {/* Relative-to-leads mini bar */}
-            <div style={{ marginTop: '12px', height: '4px', borderRadius: '999px', background: palette.canvas, overflow: 'hidden' }}>
-              <div style={{ width: `${barWidth}%`, height: '100%', background: card.accent, borderRadius: '999px' }} />
-            </div>
-
-            {card.growth !== 0 && (
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                marginTop: '10px',
-                padding: '2px 7px',
-                borderRadius: '6px',
-                backgroundColor: card.growth > 0 ? '#E4F1E9' : '#F6E4DF',
-                color: card.growth > 0 ? palette.growth : palette.rust,
-                fontSize: '11px',
-                fontWeight: 600
-              }}>
-                {card.growth > 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
-                {Math.abs(card.growth)}%
-              </div>
-            )}
-
-            {card.onClick && (
-              <div
-                className="fr-card-arrow"
+      {/* Third Column: Funnel Stage Data (shown when a stage is selected) */}
+      {selectedFunnelStage && (
+        <div
+          className="glass-card"
+          style={{
+            background: 'rgba(255, 255, 255, 0.95)',
+            backdropFilter: 'blur(12px)',
+            borderRadius: '16px',
+            padding: '24px',
+            border: `1px solid ${palette.border}`,
+            maxHeight: '520px',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            boxShadow: '0 4px 20px rgba(22, 36, 28, 0.08)',
+            animation: 'frScaleIn 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+          }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+            <div>
+              <h3
+                className="fr-display"
                 style={{
-                  position: 'absolute',
-                  top: '18px',
-                  right: '18px',
-                  opacity: 0,
-                  transition: 'all 0.18s ease',
-                  color: palette.inkFaint
+                  fontSize: '18px',
+                  fontWeight: 600,
+                  color: palette.ink,
+                  margin: 0,
+                  letterSpacing: '-0.3px'
                 }}
               >
-                <ArrowUpRight size={14} />
-              </div>
-            )}
+                {selectedFunnelStage}
+              </h3>
+              <p className="fr-body" style={{ fontSize: '12px', color: palette.inkSoft, marginTop: '4px' }}>
+                Sales performance breakdown
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                setSelectedFunnelStage(null);
+                setSelectedFunnelStageParam(null);
+                setFunnelStageData([]);
+              }}
+              className="btn-animated"
+              style={{
+                padding: '8px 14px',
+                background: 'transparent',
+                border: `1px solid ${palette.rust}`,
+                borderRadius: '8px',
+                cursor: 'pointer',
+                fontSize: '13px',
+                fontWeight: 600,
+                color: palette.rust,
+                transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = palette.rust;
+                e.currentTarget.style.color = '#ffffff';
+                e.currentTarget.style.transform = 'translateY(-1px)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'transparent';
+                e.currentTarget.style.color = palette.rust;
+                e.currentTarget.style.transform = 'translateY(0)';
+              }}
+            >
+              Clear
+            </button>
           </div>
-        );
-      })}
+          {loadingFunnelStage ? (
+            <div style={{
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              padding: '60px',
+              color: palette.inkSoft
+            }}>
+              <div style={{ textAlign: 'center' }}>
+                <RefreshCw size={24} className="fr-spin" style={{ marginBottom: '12px' }} />
+                <p className="fr-body" style={{ fontSize: '13px' }}>Loading stage data…</p>
+              </div>
+            </div>
+          ) : (
+            <div style={{
+              overflowY: 'auto',
+              flex: 1,
+              borderRadius: '12px',
+              border: `1px solid ${palette.border}`,
+              background: palette.surface
+            }}>
+              <table style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                fontSize: '13px'
+              }}>
+                <thead>
+                  <tr style={{
+                    background: 'linear-gradient(135deg, rgba(61, 131, 97, 0.05) 0%, rgba(201, 138, 44, 0.03) 100%)',
+                    borderBottom: `1px solid ${palette.border}`,
+                    position: 'sticky',
+                    top: 0,
+                    zIndex: 1
+                  }}>
+                    <th
+                      onClick={() => {
+                        const newOrder = sortField === 'sales_name' && sortOrder === 'asc' ? 'desc' : 'asc';
+                        setSortOrder(newOrder);
+                        setSortField('sales_name');
+                        const sortedData = [...funnelStageData].sort((a, b) => {
+                          const aValue = a.sales_name || '';
+                          const bValue = b.sales_name || '';
+                          return newOrder === 'asc' ? aValue.localeCompare(bValue) : bValue.localeCompare(aValue);
+                        });
+                        setFunnelStageData(sortedData);
+                      }}
+                      style={{
+                        padding: '14px 16px',
+                        textAlign: 'left',
+                        fontWeight: 600,
+                        color: palette.ink,
+                        fontSize: '11px',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.07em',
+                        cursor: 'pointer',
+                        userSelect: 'none'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.color = palette.growth;
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.color = palette.ink;
+                      }}
+                    >
+                      Sales Name {sortField === 'sales_name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                    </th>
+                    <th
+                      onClick={() => {
+                        const newOrder = sortField === 'count' && sortOrder === 'asc' ? 'desc' : 'asc';
+                        setSortOrder(newOrder);
+                        setSortField('count');
+                        const sortedData = [...funnelStageData].sort((a, b) => {
+                          const aValue = a[selectedFunnelStageParam] || 0;
+                          const bValue = b[selectedFunnelStageParam] || 0;
+                          return newOrder === 'asc' ? aValue - bValue : bValue - aValue;
+                        });
+                        setFunnelStageData(sortedData);
+                      }}
+                      style={{
+                        padding: '14px 16px',
+                        textAlign: 'right',
+                        fontWeight: 600,
+                        color: palette.ink,
+                        fontSize: '11px',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.07em',
+                        cursor: 'pointer',
+                        userSelect: 'none'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.color = palette.growth;
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.color = palette.ink;
+                      }}
+                    >
+                      Count {sortField === 'count' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {funnelStageData.map((item, index) => (
+                    <tr
+                      key={item.sales_name}
+                      className="table-row-animate"
+                      style={{
+                        borderBottom: index < funnelStageData.length - 1 ? `1px solid ${palette.border}` : 'none',
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                        animationDelay: `${index * 0.05}s`
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = 'rgba(240, 253, 244, 0.6)';
+                        e.currentTarget.style.transform = 'translateX(4px)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = palette.surface;
+                        e.currentTarget.style.transform = 'translateX(0)';
+                      }}
+                    >
+                      <td style={{
+                        padding: '14px 16px',
+                        color: palette.ink,
+                        fontWeight: 500,
+                        fontSize: '13px'
+                      }}>
+                        {item.sales_name}
+                      </td>
+                      <td style={{
+                        padding: '14px 16px',
+                        textAlign: 'right',
+                        color: palette.pine,
+                        fontWeight: 700,
+                        fontSize: '15px'
+                      }}>
+                        {formatNumber(item[selectedFunnelStageParam] || 0)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {funnelStageData.length === 0 && (
+                <div style={{
+                  textAlign: 'center',
+                  padding: '50px',
+                  color: palette.inkFaint,
+                  fontSize: '14px'
+                }}>
+                  <div style={{ marginBottom: '8px' }}>📊</div>
+                  No data available
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
 
+    </div>
+    <div>
     {/* Deal Amount Data Summary */}
     <h2
       className="fr-display"
       style={{
-        fontSize: '20px',
-        fontWeight: 500,
+        fontSize: '24px',
+        fontWeight: 600,
         color: palette.ink,
-        marginBottom: '20px',
-        marginTop: '0'
+        marginBottom: '24px',
+        marginTop: '0',
+        letterSpacing: '-0.5px',
+        animation: 'frFadeUp 0.5s ease'
       }}
     >
       Deal Amount Data Summary
     </h2>
-    <div className="op-deal-amount-grid">
+    <div className="op-deal-amount-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
       {[
         {
           key: 'totalDealValue',
@@ -1027,53 +1871,67 @@ export default function OperationDashboard({ user, onPageChange }) {
         return (
           <div
             key={card.key}
-            className="fr-card"
+            className={`fr-card glass-card hover-lift stagger-${index + 1}`}
             style={{
-              animationDelay: `${index * 0.05}s`,
-              background: palette.surface,
-              borderRadius: '12px',
-              padding: '18px 20px 20px',
-              border: `1px solid #b3b4b4`,
-              transition: 'transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease',
-              position: 'relative'
+              animationDelay: `${index * 0.08}s`,
+              background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.85) 100%)',
+              backdropFilter: 'blur(12px)',
+              borderRadius: '16px',
+              padding: '20px 24px',
+              border: `1px solid ${palette.border}`,
+              transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s ease',
+              position: 'relative',
+              overflow: 'hidden'
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'translateY(-3px)';
-              e.currentTarget.style.boxShadow = '0 10px 24px rgba(22, 36, 28, 0.08)';
-              e.currentTarget.style.backgroundColor = '#f0fdf4';
-              e.currentTarget.style.borderColor = '#86efac';
+              e.currentTarget.style.borderColor = card.accent;
+              e.currentTarget.style.boxShadow = `0 12px 32px ${card.accent}25`;
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = 'none';
-              e.currentTarget.style.backgroundColor = palette.surface;
               e.currentTarget.style.borderColor = palette.border;
+              e.currentTarget.style.boxShadow = '0 4px 20px rgba(22, 36, 28, 0.06)';
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            {/* Decorative gradient background */}
+            <div
+              style={{
+                position: 'absolute',
+                top: '-50%',
+                right: '-30%',
+                width: '120px',
+                height: '120px',
+                background: `radial-gradient(circle, ${card.accent}15 0%, transparent 70%)`,
+                borderRadius: '50%',
+                filter: 'blur(20px)',
+                pointerEvents: 'none'
+              }}
+            />
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', position: 'relative', zIndex: 1 }}>
               <div
                 style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '8px',
-                  background: `${card.accent}1A`,
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '12px',
+                  background: `linear-gradient(135deg, ${card.accent}20 0%, ${card.accent}10 100%)`,
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center'
+                  justifyContent: 'center',
+                  boxShadow: `0 4px 12px ${card.accent}20`
                 }}
               >
-                <Icon size={16} color={card.accent} />
+                <Icon size={18} color={card.accent} />
               </div>
             </div>
 
             <div
-              className="fr-mono"
-              style={{ fontSize: '30px', fontWeight: 600, color: palette.ink, marginTop: '14px', lineHeight: 1 }}
+              className="fr-mono counter-animate"
+              style={{ fontSize: '32px', fontWeight: 700, color: palette.ink, marginTop: '16px', lineHeight: 1, letterSpacing: '-0.5px' }}
             >
               {formatCurrency(card.value)}
             </div>
 
-            <div className="fr-body" style={{ fontSize: '13px', color: palette.inkSoft, marginTop: '6px', fontWeight: 500 }}>
+            <div className="fr-body" style={{ fontSize: '14px', color: palette.inkSoft, marginTop: '8px', fontWeight: 500 }}>
               {card.title}
             </div>
           </div>
@@ -1081,92 +1939,9 @@ export default function OperationDashboard({ user, onPageChange }) {
       })}
     </div>
 
-              
-
-              {/* Quick actions */}
-              <div style={{
-                background: palette.surface,
-                borderRadius: '12px',
-                padding: '24px',
-                border: `1px solid ${palette.border}`
-              }}>
-                <h3
-                  className="fr-display"
-                  style={{
-                    fontSize: '17px',
-                    fontWeight: 500,
-                    color: palette.ink,
-                    marginBottom: '16px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}
-                >
-                  <TrendingUp size={18} color={palette.growth} />
-                  Field Kit
-                </h3>
-
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                  gap: '12px'
-                }}>
-                  {[
-                    { label: 'Lead Pipeline', desc: 'Every seed still growing', icon: Users, page: 'lead-pipeline' },
-                    { label: 'Opportunities', desc: 'Deals moving through the field', icon: Target, page: 'opportunities' },
-                    { label: 'Acreages', desc: 'Land under management', icon: Radio, page: 'monthly-acreages' },
-                  ].map((action) => {
-                    const Icon = action.icon;
-                    return (
-                      <button
-                        key={action.page}
-                        onClick={() => onPageChange(action.page)}
-                        className="fr-body"
-                        style={{
-                          textAlign: 'left',
-                          padding: '14px 16px',
-                          backgroundColor: palette.canvas,
-                          color: palette.ink,
-                          border: `1px solid ${palette.border}`,
-                          borderRadius: '10px',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '12px',
-                          transition: 'all 0.18s ease'
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.backgroundColor = '#ffffff';
-                          e.currentTarget.style.borderColor = palette.pine;
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.backgroundColor = palette.canvas;
-                          e.currentTarget.style.borderColor = palette.border;
-                        }}
-                      >
-                        <div style={{
-                          width: '34px',
-                          height: '34px',
-                          borderRadius: '8px',
-                          background: `${palette.pine}14`,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0
-                        }}>
-                          <Icon size={16} color={palette.pine} />
-                        </div>
-                        <div>
-                          <div style={{ fontSize: '13px', fontWeight: 600 }}>{action.label}</div>
-                          <div style={{ fontSize: '11px', color: palette.inkSoft, marginTop: '1px' }}>{action.desc}</div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
-          )}
+    </div>
+  </>
+)}
         </div>
       </div>
     </div>

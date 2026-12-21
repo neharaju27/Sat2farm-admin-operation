@@ -185,7 +185,8 @@ useEffect(() => {
   }, []);
 
   const [selectedManagerMobile, setSelectedManagerMobile] = useState(null);
-  const handlePageChange = (page,mobileNo = null) => {
+  const [filterParams, setFilterParams] = useState(null);
+  const handlePageChange = (page, mobileNo = null, params = null) => {
     setCurrentPage(page);
     localStorage.setItem('currentPage', page);
 
@@ -193,6 +194,12 @@ useEffect(() => {
     if (mobileNo) {
     setSelectedManagerMobile(mobileNo);
   }
+    // Store filter params for passing to components
+    if (params) {
+      setFilterParams(params);
+    } else {
+      setFilterParams(null);
+    }
   };
 
   const handleLogout = () => {
@@ -352,7 +359,7 @@ useEffect(() => {
     const getComponent = () => {
       switch (currentPage) {
         case 'operation-dashboard':
-          return <OperationDashboard user={userDisplay} onPageChange={handlePageChange} />;
+          return <OperationDashboard user={userDisplay} onPageChange={handlePageChange} filterParams={filterParams} />;
         case 'unlock-farm':
           return <UnlockFarm user={userDisplay} onPageChange={handlePageChange} />;
         case 'monthly-acreages':
@@ -393,7 +400,7 @@ useEffect(() => {
         case 'sales-dashboard':
           return <SalesDashboard user={userDisplay} onPageChange={handlePageChange} />;
         case 'all-sales-data':
-          return <AllSalesData user={userDisplay} onPageChange={handlePageChange} />;
+          return <AllSalesData user={userDisplay} onPageChange={handlePageChange} filterParams={filterParams} />;
         case 'pricing':
           return <Pricing user={userDisplay} onPageChange={handlePageChange} />;
         case 'prospect-stats':
@@ -571,7 +578,6 @@ useEffect(() => {
           },
           error: {
             duration: 6000,
-            closeButton: true,
             style: {
               background: '#fef2f2',
               color: '#991b1b',

@@ -22,12 +22,12 @@ const palette = {
   teal: '#14B8A6',
 };
 
-export default function AllSalesData({ user, onPageChange }) {
+export default function AllSalesData({ user, onPageChange, filterParams: initialFilterParams }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
   const [allSalesData, setAllSalesData] = useState([]);
-  const [activeTab, setActiveTab] = useState('deals');
+  const [filterParams, setFilterParams] = useState(initialFilterParams || null);
 
   const displayName = user?.name || user?.fullName || user?.first_name || "Operation User";
 
@@ -58,47 +58,53 @@ export default function AllSalesData({ user, onPageChange }) {
     return `Synced ${hours}h ago`;
   };
 
-  const fetchAllSalesData = async () => {
+  const fetchAllSalesData = async (params = null) => {
     try {
       setLoading(true);
       const baseUrl = import.meta.env.VITE_OPERATION_DASHBOARD_API_URL;
 
-      // Fetch deals data from API
-      const dealsUrl = `${baseUrl}?allsalesdata=true`;
-      console.log('All Sales Deals Data API URL:', dealsUrl);
-      const dealsResponse = await axios.get(dealsUrl);
-      console.log('All Sales Deals Data API Response:', dealsResponse.data);
+      // Build URL with filter parameters if provided
+      let url = `${baseUrl}?user=operation&allsalesdata=1`;
+      if (params) {
+        url += '&filter';
+        if (params.month) {
+          url += `&month=${params.month}`;
+        }
+        if (params.year) {
+          url += `&year=${params.year}`;
+        }
+        if (params.financialYear) {
+          url += `&financial_year=${params.financialYear}`;
+        }
+        if (params.startDate && params.endDate) {
+          // Convert date format from YYYY-MM-DD to MM/DD/YYYY
+          const formatDate = (dateStr) => {
+            const [year, month, day] = dateStr.split('-');
+            return `${month}/${day}/${year}`;
+          };
+          url += `&custom&from_date=${formatDate(params.startDate)}&to_date=${formatDate(params.endDate)}`;
+        }
+      }
 
-      const dealsData = dealsResponse.data?.data || [];
+      console.log('All Sales Data API URL:', url);
+      const response = await axios.get(url);
+      console.log('All Sales Data API Response:', response.data);
 
-      // Fetch revenue data from API
-      const revenueUrl = `${baseUrl}?allsalesdata&revenue`;
-      console.log('All Sales Revenue Data API URL:', revenueUrl);
-      const revenueResponse = await axios.get(revenueUrl);
-      console.log('All Sales Revenue Data API Response:', revenueResponse.data);
+      const salesData = response.data?.data || [];
 
-      const revenueData = revenueResponse.data?.data || [];
+      // Map the data to match the component's structure
+      const mappedData = salesData.map(item => ({
+        salesName: item.sales_name,
+        totalLeads: item.total_leads || 0,
+        initialConnect: item.initial_connect || 0,
+        scheduledDemo: item.scheduled_demo || 0,
+        initialProposal: item.initial_proposal || 0,
+        negotiation: item.negotiation || 0,
+        closedWonDeals: item.closed_won_deals || 0,
+        assignedToGreenTeam: item.green_team_assigned || 0
+      }));
 
-      // Merge deals and revenue data by sales_name
-      const mergedData = dealsData.map(dealItem => {
-        const revenueItem = revenueData.find(r => r.sales_name === dealItem.sales_name);
-        return {
-          salesName: dealItem.sales_name,
-          totalLeads: dealItem.total_leads || 0,
-          totalOpportunities: dealItem.total_accounts || 0,
-          deals: dealItem.total_deals || 0,
-          closedWonDeal: dealItem.closed_won_deals || 0,
-          invoiced: dealItem.invoiced_deals || 0,
-          paid: dealItem.paid_deals || 0,
-          assignedToGreenTeam: dealItem.green_team_assigned || 0,
-          totalDealValue: revenueItem?.total_deal_amount || 0,
-          closedWonAmount: revenueItem?.closed_won_amount || 0,
-          invoicedAmount: revenueItem?.invoiced_amount || 0,
-          paidAmount: revenueItem?.paid_amount || 0
-        };
-      });
-
-      setAllSalesData(mergedData);
+      setAllSalesData(mappedData);
       setLastUpdated(new Date());
       setLoading(false);
     } catch (error) {
@@ -110,14 +116,22 @@ export default function AllSalesData({ user, onPageChange }) {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await fetchAllSalesData();
+    await fetchAllSalesData(filterParams);
     setRefreshing(false);
     toast.success('Data refreshed');
   };
 
   useEffect(() => {
-    fetchAllSalesData();
+    fetchAllSalesData(filterParams);
   }, []);
+
+  // Update filter params when they change from parent
+  useEffect(() => {
+    if (initialFilterParams !== undefined) {
+      setFilterParams(initialFilterParams);
+      fetchAllSalesData(initialFilterParams);
+    }
+  }, [initialFilterParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="main-full" style={{ background: palette.canvas }}>
@@ -247,45 +261,7 @@ export default function AllSalesData({ user, onPageChange }) {
                 All Sales Data
               </h2>
               
-              {/* Tab Navigation */}
-              <div style={{
-                display: 'flex',
-                gap: '8px',
-                marginBottom: '16px'
-              }}>
-                <button
-                  onClick={() => setActiveTab('deals')}
-                  style={{
-                    padding: '10px 20px',
-                    background: activeTab === 'deals' ? palette.growth : palette.surface,
-                    color: activeTab === 'deals' ? 'white' : palette.inkSoft,
-                    border: `1px solid ${activeTab === 'deals' ? palette.growth : palette.border}`,
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    fontSize: '14px',
-                    fontWeight: 600,
-                    transition: 'all 0.2s'
-                  }}
-                >
-                  Deals
-                </button>
-                <button
-                  onClick={() => setActiveTab('revenue')}
-                  style={{
-                    padding: '10px 20px',
-                    background: activeTab === 'revenue' ? palette.growth : palette.surface,
-                    color: activeTab === 'revenue' ? 'white' : palette.inkSoft,
-                    border: `1px solid ${activeTab === 'revenue' ? palette.growth : palette.border}`,
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    fontSize: '14px',
-                    fontWeight: 600,
-                    transition: 'all 0.2s'
-                  }}
-                >
-                  Revenue
-                </button>
-              </div>
+
 
               <div style={{
                 background: palette.surface,
@@ -293,110 +269,109 @@ export default function AllSalesData({ user, onPageChange }) {
                 border: `1px solid ${palette.border}`,
                 overflow: 'hidden'
               }}>
-                {activeTab === 'deals' && (
-                  <div style={{
-                    overflowX: 'auto'
+                <div style={{
+                  overflowX: 'auto'
+                }}>
+                  <table style={{
+                    width: '100%',
+                    borderCollapse: 'collapse',
+                    fontSize: '13px'
                   }}>
-                    <table style={{
-                      width: '100%',
-                      borderCollapse: 'collapse',
-                      fontSize: '13px'
-                    }}>
-                      <thead>
-                        <tr style={{
-                          background: palette.canvas,
-                          borderBottom: `1px solid ${palette.border}`
+                    <thead>
+                      <tr style={{
+                        background: palette.canvas,
+                        borderBottom: `1px solid ${palette.border}`
+                      }}>
+                        <th style={{
+                          padding: '12px 16px',
+                          textAlign: 'left',
+                          fontWeight: 600,
+                          color: palette.ink,
+                          fontSize: '12px',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em'
                         }}>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'left',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Sales Name
-                          </th>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'right',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Total Leads
-                          </th>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'right',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Total Opportunity
-                          </th>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'right',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Total Deals
-                          </th>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'right',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Closed Won Deals
-                          </th>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'right',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Invoiced + Paid
-                          </th>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'right',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Paid
-                          </th>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'right',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Assigned to Green Team
-                          </th>
-                        </tr>
-                      </thead>
+                          Sales Name
+                        </th>
+                        <th style={{
+                          padding: '12px 16px',
+                          textAlign: 'right',
+                          fontWeight: 600,
+                          color: palette.ink,
+                          fontSize: '12px',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em'
+                        }}>
+                          Total Leads
+                        </th>
+                        <th style={{
+                          padding: '12px 16px',
+                          textAlign: 'right',
+                          fontWeight: 600,
+                          color: palette.ink,
+                          fontSize: '12px',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em'
+                        }}>
+                          Initial Connect
+                        </th>
+                        <th style={{
+                          padding: '12px 16px',
+                          textAlign: 'right',
+                          fontWeight: 600,
+                          color: palette.ink,
+                          fontSize: '12px',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em'
+                        }}>
+                          Scheduled Demo
+                        </th>
+                        <th style={{
+                          padding: '12px 16px',
+                          textAlign: 'right',
+                          fontWeight: 600,
+                          color: palette.ink,
+                          fontSize: '12px',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em'
+                        }}>
+                          Initial Proposal
+                        </th>
+                        <th style={{
+                          padding: '12px 16px',
+                          textAlign: 'right',
+                          fontWeight: 600,
+                          color: palette.ink,
+                          fontSize: '12px',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em'
+                        }}>
+                          Negotiation
+                        </th>
+                        <th style={{
+                          padding: '12px 16px',
+                          textAlign: 'right',
+                          fontWeight: 600,
+                          color: palette.ink,
+                          fontSize: '12px',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em'
+                        }}>
+                          Closed Won Deals
+                        </th>
+                        <th style={{
+                          padding: '12px 16px',
+                          textAlign: 'right',
+                          fontWeight: 600,
+                          color: palette.ink,
+                          fontSize: '12px',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em'
+                        }}>
+                          Green Team Assigned
+                        </th>
+                      </tr>
+                    </thead>
                     <tbody>
                       {allSalesData.map((row, index) => (
                         <tr
@@ -422,7 +397,7 @@ export default function AllSalesData({ user, onPageChange }) {
                           <td style={{
                             padding: '12px 16px',
                             textAlign: 'right',
-                            color: palette.inkSoft,
+                            color: palette.pine,
                             fontWeight: 600
                           }}>
                             {formatNumber(row.totalLeads)}
@@ -433,15 +408,15 @@ export default function AllSalesData({ user, onPageChange }) {
                             color: palette.amber,
                             fontWeight: 600
                           }}>
-                            {formatNumber(row.totalOpportunities)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.totalOpportunities, row.totalLeads)}%)</span>
+                            {formatNumber(row.initialConnect)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.initialConnect, row.totalLeads)}%)</span>
                           </td>
                           <td style={{
                             padding: '12px 16px',
                             textAlign: 'right',
-                            color: palette.inkSoft,
+                            color: palette.slate,
                             fontWeight: 600
                           }}>
-                            {formatNumber(row.deals)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.deals, row.totalOpportunities)}%)</span>
+                            {formatNumber(row.scheduledDemo)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.scheduledDemo, row.initialConnect)}%)</span>
                           </td>
                           <td style={{
                             padding: '12px 16px',
@@ -449,15 +424,15 @@ export default function AllSalesData({ user, onPageChange }) {
                             color: palette.growth,
                             fontWeight: 600
                           }}>
-                            {formatNumber(row.closedWonDeal)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.closedWonDeal, row.deals)}%)</span>
+                            {formatNumber(row.initialProposal)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.initialProposal, row.scheduledDemo)}%)</span>
                           </td>
                           <td style={{
                             padding: '12px 16px',
                             textAlign: 'right',
-                            color: palette.inkSoft,
+                            color: palette.amberDeep,
                             fontWeight: 600
                           }}>
-                            {formatNumber(row.invoiced)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.invoiced, row.closedWonDeal)}%)</span>
+                            {formatNumber(row.negotiation)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.negotiation, row.initialProposal)}%)</span>
                           </td>
                           <td style={{
                             padding: '12px 16px',
@@ -465,7 +440,7 @@ export default function AllSalesData({ user, onPageChange }) {
                             color: palette.teal,
                             fontWeight: 600
                           }}>
-                            {formatNumber(row.paid)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.paid, row.invoiced)}%)</span>
+                            {formatNumber(row.closedWonDeals)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.closedWonDeals, row.negotiation)}%)</span>
                           </td>
                           <td style={{
                             padding: '12px 16px',
@@ -480,139 +455,6 @@ export default function AllSalesData({ user, onPageChange }) {
                     </tbody>
                   </table>
                 </div>
-                )}
-                
-                {activeTab === 'revenue' && (
-                  <div style={{
-                    overflowX: 'auto'
-                  }}>
-                    <table style={{
-                      width: '100%',
-                      borderCollapse: 'collapse',
-                      fontSize: '13px'
-                    }}>
-                      <thead>
-                        <tr style={{
-                          background: palette.canvas,
-                          borderBottom: `1px solid ${palette.border}`
-                        }}>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'left',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Sales Name
-                          </th>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'right',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Total Deal Amount
-                          </th>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'right',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Closed Won Amount
-                          </th>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'right',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Invoiced Amount
-                          </th>
-                          <th style={{
-                            padding: '12px 16px',
-                            textAlign: 'right',
-                            fontWeight: 600,
-                            color: palette.ink,
-                            fontSize: '12px',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Paid Amount
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {allSalesData.map((row, index) => (
-                          <tr
-                            key={row.salesName}
-                            style={{
-                              borderBottom: index < allSalesData.length - 1 ? `1px solid ${palette.border}` : 'none',
-                              transition: 'background-color 0.18s ease'
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.backgroundColor = '#f0fdf4';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.backgroundColor = palette.surface;
-                            }}
-                          >
-                            <td style={{
-                              padding: '12px 16px',
-                              color: palette.ink,
-                              fontWeight: 500
-                            }}>
-                              {row.salesName}
-                            </td>
-                            <td style={{
-                              padding: '12px 16px',
-                              textAlign: 'right',
-                              color: palette.inkSoft,
-                              fontWeight: 600
-                            }}>
-                              {formatCurrency(row.totalDealValue)}
-                            </td>
-                            <td style={{
-                              padding: '12px 16px',
-                              textAlign: 'right',
-                              color: palette.growth,
-                              fontWeight: 600
-                            }}>
-                              {formatCurrency(row.closedWonAmount)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.closedWonAmount, row.totalDealValue)}%)</span>
-                            </td>
-                            <td style={{
-                              padding: '12px 16px',
-                              textAlign: 'right',
-                              color: palette.amberDeep,
-                              fontWeight: 600
-                            }}>
-                              {formatCurrency(row.invoicedAmount)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.invoicedAmount, row.closedWonAmount)}%)</span>
-                            </td>
-                            <td style={{
-                              padding: '12px 16px',
-                              textAlign: 'right',
-                              color: palette.teal,
-                              fontWeight: 600
-                            }}>
-                              {formatCurrency(row.paidAmount)} <span style={{ color: palette.inkFaint, fontWeight: 400, marginLeft: '4px' }}>({calculateConversionRate(row.paidAmount, row.invoicedAmount)}%)</span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
               </div>
             </>
           )}
