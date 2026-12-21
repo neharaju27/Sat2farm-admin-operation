@@ -168,6 +168,7 @@ const formatFilterDescription = (filter) => {
   const propMap = {
     'contact_owner': 'Contact owner',
     'lead_status': 'Lead status',
+    'interested': 'Interested',
     'tag': 'Tags',
     'tags': 'Tags',
     'mailing_city': 'City',
@@ -700,6 +701,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
   const [industryDropdownOpen, setIndustryDropdownOpen] = useState(false);
   const [customIndustry, setCustomIndustry] = useState('');
   const [showCustomIndustryInput, setShowCustomIndustryInput] = useState(false);
+  const [interestedDropdownOpen, setInterestedDropdownOpen] = useState(false);
   const [showAddLeadCustomStatus, setShowAddLeadCustomStatus] = useState(false);
   const [addLeadCustomStatusValue, setAddLeadCustomStatusValue] = useState('');
   const [selectedAddLeadStatus, setSelectedAddLeadStatus] = useState('');
@@ -771,7 +773,8 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
       'industry': predefinedIndustries,
       'contactOwner': getContactOwnerOptions(),
       'leadSource': predefinedLeadSources,
-      'tags': predefinedTags
+      'tags': predefinedTags,
+      'interested': ['Yes', 'No']
     };
     return optionMap[fieldName] || null;
   };
@@ -866,6 +869,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
     setTagsDropdownOpen(false);
     setLeadSourceDropdownOpen(false);
     setIndustryDropdownOpen(false);
+    setInterestedDropdownOpen(false);
   };
 
   // ── Close dropdowns when clicking outside ─────────────────────────────────
@@ -1247,6 +1251,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
             state: lead.state || '',
             country: lead.country || 'IN',
             leadStatus: lead.status || 'New',
+            interested: lead.interested === '1' || lead.interested === 1 ? 'Yes' : lead.interested === '0' || lead.interested === 0 ? 'No' : lead.interested || '',
             tags: lead.tags || '',
             leadSource: lead.lead_source || '',
             description: lead.description || '',
@@ -1306,6 +1311,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
         state: lead.state || lead.mailing_state || '',
         country: lead.country || lead.mailing_country || 'IN',
         leadStatus: lead.status || lead.lead_status || '',
+        interested: lead.interested === '1' || lead.interested === 1 ? 'Yes' : lead.interested === '0' || lead.interested === 0 ? 'No' : lead.interested || '',
         tags: lead.tags || lead.tag || '',
         leadSource: lead.lead_source || lead.source || '',
         description: lead.description || '',
@@ -1340,6 +1346,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
     const propertyMap = {
       'contact_owner': ['contactOwner', 'owner', 'contact_owner', 'owner_name'],
       'lead_status': ['leadStatus', 'status', 'lead_status'],
+      'interested': ['interested'],
       'tag': ['tags', 'tag'],
       'mailing_country': ['country', 'mailing_country'],
       'mailing_state': ['state', 'mailing_state'],
@@ -1360,6 +1367,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
       'pipeline_stage': predefinedLeadStatuses,
       'contact_owner': predefinedContactOwners,
       'owner': predefinedContactOwners,
+      'interested': ['Yes', 'No'],
       'tag': predefinedTags,
       'tags': predefinedTags,
       'lead_source': predefinedLeadSources,
@@ -1373,7 +1381,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
       'city': predefinedCities
     };
 
-    const apiDropdownProps = ['contact_owner', 'owner', 'lead_status', 'status', 'pipeline_stage', 'tag', 'tags', 'lead_source', 'industry', 'account_type', 'mailing_country', 'country', 'mailing_state', 'state', 'mailing_city', 'city'];
+    const apiDropdownProps = ['contact_owner', 'owner', 'lead_status', 'status', 'pipeline_stage', 'tag', 'tags', 'lead_source', 'industry', 'account_type', 'mailing_country', 'country', 'mailing_state', 'state', 'mailing_city', 'city', 'interested'];
 
     const sourceData = (allLeadsData && allLeadsData.length > 0) ? allLeadsData : leads;
     const sets = {};
@@ -2324,6 +2332,10 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
       } else if (fieldName === 'tags') {
         url = `${import.meta.env.VITE_UPDATE_LEAD_TAGS_API_URL}?id=${leadId}&tags=${encodeURIComponent(newValue)}&user=${encodeURIComponent(currentUserName)}`;
         successMessage = `Tags updated to ${newValue} successfully!`;
+      } else if (fieldName === 'interested') {
+        const interestedValue = newValue === 'Yes' ? '1' : newValue === 'No' ? '0' : newValue;
+        url = `${import.meta.env.VITE_UPDATE_LEAD_API_URL}?id=${leadId}&interested=${interestedValue}&user=${encodeURIComponent(currentUserName)}`;
+        successMessage = `Interested updated to ${newValue} successfully!`;
       } else {
         url = `${import.meta.env.VITE_UPDATE_LEAD_STATUS_API_URL}?id=${leadId}&${fieldName}=${encodeURIComponent(newValue)}&user=${encodeURIComponent(currentUserName)}`;
         successMessage = `Lead ${fieldName} updated to ${newValue} successfully!`;
@@ -2571,6 +2583,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
             state: lead.state || '',
             country: lead.country || 'IN',
             leadStatus: lead.status || 'New',
+            interested: lead.interested === '1' || lead.interested === 1 ? 'Yes' : lead.interested === '0' || lead.interested === 0 ? 'No' : lead.interested || '',
             tags: lead.tags || '',
             leadSource: lead.lead_source || '',
             description: lead.description || '',
@@ -2750,6 +2763,12 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
         setIsCreatingLead(false);
         return;
       }
+
+      // Convert interested Yes/No to 1/0 for API
+      const leadDataForApi = {
+        ...leadData,
+        interested: leadData.interested === 'Yes' ? '1' : leadData.interested === 'No' ? '0' : leadData.interested || ''
+      };
 
       const url = `${import.meta.env.VITE_CREATE_LEAD_API_URL}`;
 
@@ -2934,6 +2953,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
           state: lead.state || '',
           country: lead.country || 'IN',
           leadStatus: lead.status || 'New',
+          interested: lead.interested === '1' || lead.interested === 1 ? 'Yes' : lead.interested === '0' || lead.interested === 0 ? 'No' : lead.interested || '',
           tags: lead.tags || '',
           leadSource: lead.lead_source || '',
           description: lead.description || '',
@@ -3220,7 +3240,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                       const targetLead = leads.find(l => String(l.id) === String(leadId));
                       const raw = targetLead?._raw || {};
                       const leadContactOwner = targetLead?.contactOwner || raw?.owner || raw?.contact_owner || raw?.owner_name || '';
-                      const canConvert = canModifyLead(currentUserName, leadContactOwner);
+                      const canConvert = canModifyLead(currentUserName, leadContactOwner) && targetLead?.interested === 'Yes';
                       return canConvert ? (
                         <button
                           onClick={() => {
@@ -3423,6 +3443,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                   <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', width: '100px', maxWidth: '100px' }}>State</th>
                   <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', width: '100px', maxWidth: '100px' }}>Country</th>
                   <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', width: '120px', maxWidth: '120px' }}>Lead Status</th>
+                  <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', width: '100px', maxWidth: '100px' }}>Interested</th>
                   <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', width: '100px', maxWidth: '100px' }}>Tags</th>
                   <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', width: '130px', maxWidth: '130px' }}>Lead Source</th>
                   <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', width: '200px', maxWidth: '200px' }}>Description</th>
@@ -3437,7 +3458,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan="19" style={{ padding: '0', background: '#fafafa' }}>
+                    <td colSpan="20" style={{ padding: '0', background: '#fafafa' }}>
                       <SatyuktLoader
                         message={
                           searchTerm
@@ -3451,7 +3472,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                   </tr>
                 ) : error ? (
                   <tr>
-                    <td colSpan="19" style={{
+                    <td colSpan="20" style={{
                       textAlign: 'center',
                       padding: '40px',
                       color: 'var(--red-600)',
@@ -3462,7 +3483,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                   </tr>
                 ) : filteredLeads.length === 0 ? (
                   <tr>
-                    <td colSpan="19" style={{ padding: '0', background: '#ffffff' }}>
+                    <td colSpan="20" style={{ padding: '0', background: '#ffffff' }}>
                       <SatyuktEmptyState
                         title="No leads to display"
                         subtitle="Leads from Satyukt CRM will appear here."
@@ -3606,7 +3627,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                           </button>
                         </div>
                       </td>
-                      <td style={{ padding: '8px 12px', width: '120px', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '8px 12px', width: '120px', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                           <span style={{
                             display: 'inline-block',
@@ -3620,6 +3641,14 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                             {lead.leadStatus}
                           </span>
                           <button onClick={() => openEditDialog(lead.id, 'leadStatus', lead.leadStatus)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center' }} title="Edit lead status">
+                            <FileEdit size={14} style={{ color: 'var(--text-3)' }} />
+                          </button>
+                        </div>
+                      </td>
+                      <td style={{ padding: '8px 12px', color: 'var(--text)', textAlign: 'left', borderRight: '1px solid var(--border)', width: '100px', maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lead.interested || '-'}</span>
+                          <button onClick={() => openEditDialog(lead.id, 'interested', lead.interested)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center' }} title="Edit interested">
                             <FileEdit size={14} style={{ color: 'var(--text-3)' }} />
                           </button>
                         </div>
@@ -4102,6 +4131,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                         <option value="task">Task</option>
                         <option value="created_time">Created Time</option>
                         <option value="lead_status">Lead Status</option>
+                        <option value="interested">Interested</option>
                         <option value="tag">Tag</option>
                         <option value="mailing_country">Mailing Country</option>
                         <option value="mailing_state">Mailing State</option>
@@ -4477,7 +4507,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                                     }}
                                   />
                                   {prop.dropdownOpen && (
-                                    <div style={{
+                                    <div data-dropdown style={{
                                       position: 'absolute',
                                       top: '100%',
                                       left: 0,
@@ -4487,28 +4517,23 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                                       borderRadius: 'var(--r)',
                                       boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
                                       zIndex: 10,
+                                      marginTop: '4px',
                                       maxHeight: '200px',
-                                      overflowY: 'auto',
-                                      marginTop: '4px'
+                                      overflowY: 'auto'
                                     }}>
-                                      {getUniqueValues(prop.property)
-                                        .filter(status => !prop.searchTerm || status.toLowerCase().includes(prop.searchTerm.toLowerCase()))
+                                      {predefinedLeadStatuses
+                                        .filter(status => status.toLowerCase().includes((prop.searchTerm || '').toLowerCase()))
                                         .map(status => (
                                           <div
                                             key={status}
                                             onClick={() => {
                                               const updated = [...selectedProperties];
                                               const currentValues = updated[index].value ? updated[index].value.split(',') : [];
-
                                               if (currentValues.includes(status)) {
-                                                const indexToRemove = currentValues.indexOf(status);
-                                                currentValues.splice(indexToRemove, 1);
+                                                updated[index].value = currentValues.filter(v => v !== status).join(',');
                                               } else {
-                                                currentValues.push(status);
+                                                updated[index].value = [...currentValues, status].join(',');
                                               }
-
-                                              updated[index].value = currentValues.join(',');
-                                              updated[index].dropdownOpen = false;
                                               updated[index].searchTerm = '';
                                               setSelectedProperties(updated);
                                             }}
@@ -4559,36 +4584,160 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                                         gap: '4px'
                                       }}>
                                         {status}
-                                        <button
+                                        <X
+                                          size={10}
+                                          style={{ cursor: 'pointer' }}
                                           onClick={() => {
                                             const updated = [...selectedProperties];
-                                            const currentValues = updated[index].value ? updated[index].value.split(',') : [];
-                                            const indexToRemove = currentValues.indexOf(status);
-                                            if (indexToRemove > -1) {
-                                              currentValues.splice(indexToRemove, 1);
-                                              updated[index].value = currentValues.join(',');
-                                              setSelectedProperties(updated);
-                                            }
+                                            const currentValues = updated[index].value.split(',');
+                                            updated[index].value = currentValues.filter(v => v !== status).join(',');
+                                            setSelectedProperties(updated);
                                           }}
-                                          style={{
-                                            background: 'none',
-                                            border: 'none',
-                                            color: 'var(--blue-600)',
-                                            cursor: 'pointer',
-                                            padding: '0',
-                                            fontSize: '12px',
-                                            lineHeight: '1',
-                                            borderRadius: '50%',
-                                            width: '14px',
-                                            height: '14px',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center'
-                                          }}
-                                          title={`Remove ${status}`}
-                                        ><X size={12} /></button>
+                                        />
                                       </span>
                                     ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Interested special case with Is/Is Not */}
+                        {prop.property === 'interested' && (
+                          <div>
+                            <div style={{ display: 'flex', gap: '12px' }}>
+                              <div style={{ minWidth: '80px' }}>
+                                <select
+                                  value={prop.operator || 'is'}
+                                  onChange={(e) => {
+                                    const updated = [...selectedProperties];
+                                    updated[index].operator = e.target.value;
+                                    setSelectedProperties(updated);
+                                  }}
+                                  style={{
+                                    width: '100%',
+                                    padding: '8px 12px',
+                                    border: '1px solid var(--border)',
+                                    borderRadius: 'var(--r)',
+                                    fontSize: '13px',
+                                    background: 'var(--surface)',
+                                    color: 'var(--text)'
+                                  }}
+                                >
+                                  <option value="is">Is</option>
+                                  <option value="is not">Is Not</option>
+                                </select>
+                              </div>
+                              <div style={{ flex: 1 }}>
+                                <div className="filter-property-dropdown-container" data-leads-index={index} style={{ position: 'relative' }}>
+                                  <input
+                                    type="text"
+                                    placeholder="Select interested status..."
+                                    value={prop.searchTerm || ''}
+                                    onChange={(e) => {
+                                      const updated = [...selectedProperties];
+                                      updated[index].searchTerm = e.target.value;
+                                      setSelectedProperties(updated);
+                                    }}
+                                    onFocus={() => {
+                                      const updated = [...selectedProperties];
+                                      updated[index].dropdownOpen = true;
+                                      setSelectedProperties(updated);
+                                    }}
+                                    style={{
+                                      width: '100%',
+                                      padding: '8px 12px',
+                                      border: '1px solid var(--border)',
+                                      borderRadius: 'var(--r)',
+                                      fontSize: '13px',
+                                      background: 'var(--surface)',
+                                      color: 'var(--text)'
+                                    }}
+                                  />
+                                  {prop.dropdownOpen && (
+                                    <div data-dropdown style={{
+                                      position: 'absolute',
+                                      top: '100%',
+                                      left: 0,
+                                      right: 0,
+                                      background: 'var(--surface)',
+                                      border: '1px solid var(--border)',
+                                      borderRadius: 'var(--r)',
+                                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+                                      zIndex: 10,
+                                      marginTop: '4px',
+                                      maxHeight: '150px',
+                                      overflowY: 'auto'
+                                    }}>
+                                      {['Yes', 'No']
+                                        .filter(option => option.toLowerCase().includes((prop.searchTerm || '').toLowerCase()))
+                                        .map(option => (
+                                          <div
+                                            key={option}
+                                            onClick={() => {
+                                              const updated = [...selectedProperties];
+                                              updated[index].value = option;
+                                              updated[index].searchTerm = '';
+                                              updated[index].dropdownOpen = false;
+                                              setSelectedProperties(updated);
+                                            }}
+                                            style={{
+                                              padding: '8px 12px',
+                                              cursor: 'pointer',
+                                              fontSize: '13px',
+                                              color: 'var(--text)',
+                                              borderBottom: '1px solid var(--border-soft)',
+                                              backgroundColor: prop.value === option ? 'var(--blue-600)15' : 'transparent'
+                                            }}
+                                            onMouseEnter={(e) => {
+                                              e.currentTarget.style.background = 'var(--gray-100)';
+                                            }}
+                                            onMouseLeave={(e) => {
+                                              e.currentTarget.style.background = prop.value === option ? 'var(--blue-600)15' : 'transparent';
+                                            }}
+                                          >
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                              <span>{option}</span>
+                                              {prop.value === option && (
+                                                <Check size={14} style={{ color: 'var(--blue-600)' }} />
+                                              )}
+                                            </div>
+                                          </div>
+                                        ))}
+                                    </div>
+                                  )}
+                                </div>
+                                {prop.value && (
+                                  <div style={{
+                                    marginTop: '8px',
+                                    fontSize: '12px',
+                                    color: 'var(--text-3)',
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
+                                    gap: '4px'
+                                  }}>
+                                    <span style={{
+                                      background: 'var(--blue-600)15',
+                                      color: 'var(--blue-600)',
+                                      padding: '2px 6px',
+                                      borderRadius: 'var(--r)',
+                                      fontSize: '11px',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: '4px'
+                                    }}>
+                                      {prop.value}
+                                      <X
+                                        size={10}
+                                        style={{ cursor: 'pointer' }}
+                                        onClick={() => {
+                                          const updated = [...selectedProperties];
+                                          updated[index].value = '';
+                                          setSelectedProperties(updated);
+                                        }}
+                                      />
+                                    </span>
                                   </div>
                                 )}
                               </div>
@@ -6335,6 +6484,16 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                             }
                           }
 
+                          // Add interested filter if configured
+                          const interestedProp = selectedProperties.find(prop => prop.property === 'interested');
+                          if (interestedProp && interestedProp.value) {
+                            activeFilters.push({
+                              property: 'interested',
+                              value: interestedProp.value,
+                              operator: interestedProp.operator
+                            });
+                          }
+
                           // Add tag filter if configured
                           const tagProp = selectedProperties.find(prop => prop.property === 'tag');
                           if (tagProp && tagProp.value) {
@@ -6604,7 +6763,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                     const targetLead = selectedUser || selectedLead;
                     const raw = targetLead?._raw || {};
                     const leadContactOwner = targetLead?.contactOwner || raw?.owner || raw?.contact_owner || raw?.owner_name || '';
-                    const canConvert = canModifyLead(currentUserName, leadContactOwner);
+                    const canConvert = canModifyLead(currentUserName, leadContactOwner) && targetLead?.interested === 'Yes';
                     return canConvert ? (
                       <button
                         onClick={() => {
@@ -7136,6 +7295,87 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                                   Cancel
                                 </button>
                               </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label style={{ display: 'block', marginBottom: '4px', color: 'var(--text-3)', fontSize: '12px' }}>Interested</label>
+                        <div style={{ position: 'relative' }}>
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              width: '100%',
+                              padding: '8px 12px',
+                              background: 'var(--surface)',
+                              border: '1px solid var(--border)',
+                              borderRadius: 'var(--r)',
+                              cursor: 'pointer',
+                              fontSize: '12px',
+                              color: 'var(--text)',
+                              transition: 'background-color 0.2s ease'
+                            }}
+                            onClick={() => {
+                              closeAllDropdowns();
+                              setInterestedDropdownOpen(!interestedDropdownOpen);
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.background = 'var(--gray-100)';
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.background = 'var(--surface)';
+                            }}
+                          >
+                            <span>{selectedUser.interested || 'Select'}</span>
+                            <ChevronDownIcon size={14} style={{ transition: 'transform 0.2s ease' }} />
+                          </div>
+
+                          {interestedDropdownOpen && (
+                            <div data-dropdown style={{
+                              position: 'absolute',
+                              top: '100%',
+                              left: 0,
+                              right: 0,
+                              background: 'var(--surface)',
+                              border: '1px solid var(--border)',
+                              borderRadius: 'var(--r)',
+                              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+                              zIndex: 10,
+                              marginTop: '4px',
+                              maxHeight: '150px',
+                              overflowY: 'auto'
+                            }}>
+                              {['Yes', 'No'].map(option => (
+                                <button
+                                  key={option}
+                                  onClick={() => {
+                                    handleFieldUpdate(selectedUser.id, 'interested', option);
+                                    setInterestedDropdownOpen(false);
+                                  }}
+                                  style={{
+                                    width: '100%',
+                                    padding: '8px 12px',
+                                    background: 'none',
+                                    border: 'none',
+                                    textAlign: 'left',
+                                    cursor: 'pointer',
+                                    fontSize: '12px',
+                                    color: 'var(--text)',
+                                    borderBottom: '1px solid var(--border-soft)'
+                                  }}
+                                  onMouseEnter={(e) => {
+                                    e.currentTarget.style.background = 'var(--gray-100)';
+                                  }}
+                                  onMouseLeave={(e) => {
+                                    e.currentTarget.style.background = 'none';
+                                  }}
+                                >
+                                  {option}
+                                </button>
+                              ))}
                             </div>
                           )}
                         </div>
@@ -8787,6 +9027,25 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                       )}
                     </div>
                     <div>
+                      <label style={{ display: 'block', marginBottom: '4px', color: 'var(--text-3)', fontSize: '12px' }}>Interested</label>
+                      <select
+                        name="interested"
+                        style={{
+                          width: '100%',
+                          padding: '10px',
+                          background: 'var(--surface)',
+                          border: '1px solid var(--border)',
+                          borderRadius: 'var(--r)',
+                          color: 'var(--text)',
+                          fontSize: '14px'
+                        }}
+                      >
+                        <option value="">Select</option>
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                      </select>
+                    </div>
+                    <div>
                       <label style={{ display: 'block', marginBottom: '4px', color: 'var(--text-3)', fontSize: '12px' }}>Industry</label>
                       <select
                         name="industry"
@@ -8987,6 +9246,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                       state: formData.get('state') || '',
                       country: formData.get('country') || 'IN',
                       status: resolvedStatus,
+                      interested: formData.get('interested') || '',
                       tags: formData.get('tags') || '',
                       lead_source: formData.get('leadSource') || '',
                       description: formData.get('description') || '',
