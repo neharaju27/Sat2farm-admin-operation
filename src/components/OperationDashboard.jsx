@@ -26,7 +26,7 @@ const palette = {
   teal: '#14B8A6',
 };
 
-export default function OperationDashboard({ user, onPageChange }) {
+export default function OperationDashboard({ user, onPageChange, filterParams: initialFilterParams }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -45,6 +45,7 @@ export default function OperationDashboard({ user, onPageChange }) {
   const [loadingFunnelStage, setLoadingFunnelStage] = useState(false);
   const [sortOrder, setSortOrder] = useState('asc');
   const [sortField, setSortField] = useState('count');
+  const [currentFilterParams, setCurrentFilterParams] = useState(initialFilterParams || null);
   const [metrics, setMetrics] = useState({
     leads: 0,
     initialConnect: 0,
@@ -203,6 +204,13 @@ export default function OperationDashboard({ user, onPageChange }) {
 
     setLastUpdated(new Date());
     setLoading(false);
+
+    // Store the filter params for use in funnel stage data fetch
+    if (filterParams) {
+      setCurrentFilterParams(filterParams);
+    } else {
+      setCurrentFilterParams(null);
+    }
   } catch (error) {
     console.error('Error fetching operation dashboard data:', error);
     setMetrics({
@@ -261,7 +269,30 @@ export default function OperationDashboard({ user, onPageChange }) {
       setSortOrder('desc');
       setSortField('count');
       const baseUrl = import.meta.env.VITE_OPERATION_DASHBOARD_API_URL;
-      const url = `${baseUrl}?user=operation&${stageParam}=1`;
+
+      // Build URL with filter parameters if a filter is applied
+      let url = `${baseUrl}?user=operation&${stageParam}=1`;
+      if (currentFilterParams) {
+        url += '&filter';
+        if (currentFilterParams.month) {
+          url += `&month=${currentFilterParams.month}`;
+        }
+        if (currentFilterParams.year) {
+          url += `&year=${currentFilterParams.year}`;
+        }
+        if (currentFilterParams.financialYear) {
+          url += `&financial_year=${currentFilterParams.financialYear}`;
+        }
+        if (currentFilterParams.startDate && currentFilterParams.endDate) {
+          // Convert date format from YYYY-MM-DD to MM/DD/YYYY
+          const formatDate = (dateStr) => {
+            const [year, month, day] = dateStr.split('-');
+            return `${month}/${day}/${year}`;
+          };
+          url += `&custom&from_date=${formatDate(currentFilterParams.startDate)}&to_date=${formatDate(currentFilterParams.endDate)}`;
+        }
+      }
+
       console.log('Funnel Stage Data API URL:', url);
       const response = await axios.get(url);
       console.log('Funnel Stage Data API Response:', response.data);
@@ -284,14 +315,37 @@ export default function OperationDashboard({ user, onPageChange }) {
 
   const handleClearFilter = async () => {
     setIsFilterApplied(false);
+    setCurrentFilterParams(null);
+    setSelectedFunnelStage(null);
+    setSelectedFunnelStageParam(null);
+    setFunnelStageData([]);
     await fetchDashboardData();
     toast.success('Filter cleared');
   };
 
   useEffect(() => {
-    fetchDashboardData();
+    fetchDashboardData(currentFilterParams);
     fetchAvailableYears();
+    if (currentFilterParams) {
+      setIsFilterApplied(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Update when filter params change from parent (e.g., navigation back from AllSalesData)
+  useEffect(() => {
+    if (initialFilterParams !== undefined) {
+      setCurrentFilterParams(initialFilterParams);
+      if (initialFilterParams) {
+        setIsFilterApplied(true);
+        fetchDashboardData(initialFilterParams);
+      } else {
+        setIsFilterApplied(false);
+        fetchDashboardData();
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFilterParams]);
 
   // ---- Field Report metric definitions -----------------------------------
   // Each metric is framed as a stage in a growing season, since Sat2Farm's
@@ -1268,7 +1322,7 @@ export default function OperationDashboard({ user, onPageChange }) {
             Funnel Overview
           </h3>
           <button
-            onClick={() => onPageChange('all-sales-data')}
+            onClick={() => onPageChange('all-sales-data', null, currentFilterParams)}
             className="btn-animated fr-body"
             style={{
               padding: '8px 16px',

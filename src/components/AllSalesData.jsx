@@ -22,11 +22,12 @@ const palette = {
   teal: '#14B8A6',
 };
 
-export default function AllSalesData({ user, onPageChange }) {
+export default function AllSalesData({ user, onPageChange, filterParams: initialFilterParams }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
   const [allSalesData, setAllSalesData] = useState([]);
+  const [filterParams, setFilterParams] = useState(initialFilterParams || null);
 
   const displayName = user?.name || user?.fullName || user?.first_name || "Operation User";
 
@@ -57,13 +58,34 @@ export default function AllSalesData({ user, onPageChange }) {
     return `Synced ${hours}h ago`;
   };
 
-  const fetchAllSalesData = async () => {
+  const fetchAllSalesData = async (params = null) => {
     try {
       setLoading(true);
       const baseUrl = import.meta.env.VITE_OPERATION_DASHBOARD_API_URL;
 
-      // Fetch all sales data from API with the new endpoint
-      const url = `${baseUrl}?user=operation&allsalesdata=1`;
+      // Build URL with filter parameters if provided
+      let url = `${baseUrl}?user=operation&allsalesdata=1`;
+      if (params) {
+        url += '&filter';
+        if (params.month) {
+          url += `&month=${params.month}`;
+        }
+        if (params.year) {
+          url += `&year=${params.year}`;
+        }
+        if (params.financialYear) {
+          url += `&financial_year=${params.financialYear}`;
+        }
+        if (params.startDate && params.endDate) {
+          // Convert date format from YYYY-MM-DD to MM/DD/YYYY
+          const formatDate = (dateStr) => {
+            const [year, month, day] = dateStr.split('-');
+            return `${month}/${day}/${year}`;
+          };
+          url += `&custom&from_date=${formatDate(params.startDate)}&to_date=${formatDate(params.endDate)}`;
+        }
+      }
+
       console.log('All Sales Data API URL:', url);
       const response = await axios.get(url);
       console.log('All Sales Data API Response:', response.data);
@@ -94,14 +116,22 @@ export default function AllSalesData({ user, onPageChange }) {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await fetchAllSalesData();
+    await fetchAllSalesData(filterParams);
     setRefreshing(false);
     toast.success('Data refreshed');
   };
 
   useEffect(() => {
-    fetchAllSalesData();
+    fetchAllSalesData(filterParams);
   }, []);
+
+  // Update filter params when they change from parent
+  useEffect(() => {
+    if (initialFilterParams !== undefined) {
+      setFilterParams(initialFilterParams);
+      fetchAllSalesData(initialFilterParams);
+    }
+  }, [initialFilterParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="main-full" style={{ background: palette.canvas }}>
