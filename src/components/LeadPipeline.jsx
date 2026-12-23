@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Search, Filter, Plus, Edit, Trash2, Eye, Phone, Mail, Calendar, MapPin, TrendingUp, Users, DollarSign, Activity, ChevronDown, ChevronUp, ChevronRight, X, Check, Clock, AlertCircle, FileText, ChevronLeft, Upload, ChevronDown as ChevronDownIcon, User, Building, Tag, Briefcase, Globe, Map, CreditCard, MessageSquare, FileEdit, UserCheck, Building2, Hash, CheckCircle } from 'lucide-react';
+import { Search, Filter, Plus, Edit, Trash2, Eye, Phone, Mail, Calendar, MapPin, TrendingUp, Users, DollarSign, Activity, ChevronDown, ChevronUp, ChevronRight, X, Check, Clock, AlertCircle, FileText, ChevronLeft, Upload, ChevronDown as ChevronDownIcon, User, Building, Tag, Briefcase, Globe, Map, CreditCard, MessageSquare, FileEdit, UserCheck, Building2, Hash, CheckCircle, Bell } from 'lucide-react';
 import toast from 'react-hot-toast';
 import satyuktLogo from '../assets/satyukt.webp';
 import LeadTaskStatusIcon, { updateLeadTaskCache } from './LeadTaskStatusIcon';
-import { hasOperationViewAccess, isRestrictedToOwnLeads, filterContactOwnerOptions, canModifyLead } from '../utils/accessControl';
+import { hasOperationViewAccess, isRestrictedToOwnLeads, filterContactOwnerOptions, canModifyLead, isOperationUser } from '../utils/accessControl';
+import CoOwnerApproval from './CoOwnerApproval';
+
+const CO_OWNER_OPTIONS = ['Aymen', 'Priyanshu','Akhil'];
 
 // Satyukt Full Page Loading Component (Matching User Mockup)
 const SatyuktLoader = ({ message, subtitle }) => (
@@ -705,6 +708,57 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
   const [showAddLeadCustomStatus, setShowAddLeadCustomStatus] = useState(false);
   const [addLeadCustomStatusValue, setAddLeadCustomStatusValue] = useState('');
   const [selectedAddLeadStatus, setSelectedAddLeadStatus] = useState('');
+  
+  // ── Co-owner approval notifications ───────────────────────────────────────
+  const [approvalNotifications, setApprovalNotifications] = useState(() => {
+    const saved = localStorage.getItem('coOwnerApprovalNotifications');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [showNotificationDropdown, setShowNotificationDropdown] = useState(false);
+  const [unreadApprovalCount, setUnreadApprovalCount] = useState(() => {
+    const saved = localStorage.getItem('coOwnerApprovalNotifications');
+    if (saved) {
+      const notifications = JSON.parse(saved);
+      return notifications.filter(n => !n.read).length;
+    }
+    return 0;
+  });
+
+  // Save notifications to localStorage whenever they change
+  useEffect(() => {
+    localStorage.setItem('coOwnerApprovalNotifications', JSON.stringify(approvalNotifications));
+  }, [approvalNotifications]);
+
+  // Add notification to local state (frontend only)
+  const addApprovalNotification = (notificationData) => {
+    const notificationWithTime = {
+      ...notificationData,
+      read: false,
+      time_ago: 'Just now'
+    };
+    setApprovalNotifications(prev => [notificationWithTime, ...prev]);
+    setUnreadApprovalCount(prev => prev + 1);
+  };
+
+  // Handle approve/reject request (frontend only - updates local state)
+  const handleApproveRequest = (notificationId, status) => {
+    setApprovalNotifications(prev => 
+      prev.map(notification => 
+        notification.id === notificationId 
+          ? { ...notification, status, read: true }
+          : notification
+      )
+    );
+    setUnreadApprovalCount(prev => Math.max(0, prev - 1));
+    
+    // Update the approval status in localStorage for the specific lead
+    const notification = approvalNotifications.find(n => n.id === notificationId);
+    if (notification && notification.lead_id) {
+      localStorage.setItem(`coOwnerApproval_${notification.lead_id}`, JSON.stringify(status));
+    }
+    
+    toast.success(`Request ${status} successfully`);
+  };
 
   const closeAddModal = () => {
     setShowAddModal(false);
@@ -995,6 +1049,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
   const [convertAccountName, setConvertAccountName] = useState('');
   const [convertWebsite, setConvertWebsite] = useState('');
   const [convertAccountType, setConvertAccountType] = useState('');
+  const [convertCoOwner, setConvertCoOwner] = useState('');
 
   // Helper to construct query parameter keys with _is, _is_not, or _contains suffixes
   const getFilterQueryParamKey = (property, operator = 'is') => {
@@ -3000,6 +3055,155 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
             </p>
           </div>
           <div className="responsive-toolbar">
+            {isOperationUser(getApiUserName(user)) && (
+              <div style={{ position: 'relative' }}>
+                <button
+                  onClick={() => setShowNotificationDropdown(!showNotificationDropdown)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '10px 20px',
+                    background: 'var(--surface)',
+                    color: 'var(--text)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r)',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    fontWeight: '500',
+                    transition: 'all 0.2s ease',
+                    position: 'relative'
+                  }}
+                >
+                  <Bell size={16} />
+                  Co-Owner Approvals
+                  {unreadApprovalCount > 0 && (
+                    <span style={{
+                      position: 'absolute',
+                      top: '-4px',
+                      right: '-4px',
+                      background: 'var(--red-600)',
+                      color: 'white',
+                      borderRadius: '50%',
+                      width: '18px',
+                      height: '18px',
+                      fontSize: '11px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: '600'
+                    }}>
+                      {unreadApprovalCount}
+                    </span>
+                  )}
+                </button>
+                
+                {showNotificationDropdown && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '100%',
+                    right: 0,
+                    marginTop: '8px',
+                    background: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r)',
+                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+                    zIndex: 1000,
+                    minWidth: '300px',
+                    maxHeight: '400px',
+                    overflowY: 'auto'
+                  }}>
+                    <div style={{
+                      padding: '12px 16px',
+                      borderBottom: '1px solid var(--border)',
+                      fontWeight: '600',
+                      fontSize: '14px',
+                      color: 'var(--text)'
+                    }}>
+                      Co-Owner Approval Requests
+                    </div>
+                    {approvalNotifications.length === 0 ? (
+                      <div style={{
+                        padding: '24px',
+                        textAlign: 'center',
+                        color: 'var(--text-3)',
+                        fontSize: '13px'
+                      }}>
+                        No approval requests
+                      </div>
+                    ) : (
+                      approvalNotifications.map((notification) => (
+                        <div
+                          key={notification.id}
+                          style={{
+                            padding: '12px 16px',
+                            borderBottom: '1px solid var(--border-soft)',
+                            cursor: 'pointer',
+                            backgroundColor: notification.read ? 'transparent' : 'var(--blue-600)10'
+                          }}
+                          onClick={() => {
+                            // Handle notification click - could open lead details
+                            console.log('Notification clicked:', notification);
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4px' }}>
+                            <span style={{ fontWeight: '500', fontSize: '13px', color: 'var(--text)' }}>
+                              {notification.co_owner}
+                            </span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-3)' }}>
+                              {notification.time_ago}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '12px', color: 'var(--text-3)', marginBottom: '8px' }}>
+                            Lead ID: {notification.lead_id}
+                          </div>
+                          <div style={{ display: 'flex', gap: '8px' }}>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleApproveRequest(notification.id, 'approved');
+                              }}
+                              style={{
+                                flex: 1,
+                                padding: '6px 12px',
+                                background: 'var(--green-600)',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: 'var(--r)',
+                                cursor: 'pointer',
+                                fontSize: '12px',
+                                fontWeight: '500'
+                              }}
+                            >
+                              Approve
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleApproveRequest(notification.id, 'rejected');
+                              }}
+                              style={{
+                                flex: 1,
+                                padding: '6px 12px',
+                                background: 'var(--red-600)',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: 'var(--r)',
+                                cursor: 'pointer',
+                                fontSize: '12px',
+                                fontWeight: '500'
+                              }}
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <button
               onClick={() => {
                 // Show pop up message informing user about mandatory CSV columns
@@ -3249,6 +3453,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                             setConvertAccountName('');
                             setConvertWebsite('');
                             setConvertAccountType('');
+                            setConvertCoOwner('');
                           }}
                           style={{ width: '100%', padding: '10px 16px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: 'var(--text)', borderBottom: '1px solid var(--border-soft)' }}
                           onMouseEnter={(e) => e.currentTarget.style.background = 'var(--gray-100)'}
@@ -6771,6 +6976,7 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                           setConvertAccountName('');
                           setConvertWebsite('');
                           setConvertAccountType('');
+                          setConvertCoOwner('');
                         }}
                         style={{
                           padding: '8px 16px',
@@ -9638,119 +9844,152 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                     ))}
                   </select>
                 </div>
+                <div>
+                  <label style={{ display: 'block', marginBottom: '8px', color: 'var(--text)', fontSize: '14px', fontWeight: '500' }}>Co-Owner</label>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end' }}>
+                    <select
+                      value={convertCoOwner}
+                      onChange={(e) => setConvertCoOwner(e.target.value)}
+                      style={{ flex: 1, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 'var(--r)', fontSize: '14px', background: 'var(--surface)', color: 'var(--text)' }}
+                    >
+                      <option value="">Select co-owner</option>
+                      {CO_OWNER_OPTIONS.map(name => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
+                    <CoOwnerApproval 
+                      coOwner={convertCoOwner}
+                      leadId={selectedUser?.id || selectedLead?.id || (selectedRows.length === 1 ? selectedRows[0] : null)}
+                      currentUserName={getApiUserName(user)}
+                      onApprovalSent={(notificationData) => {
+                        addApprovalNotification(notificationData);
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Modal footer */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', padding: '20px 24px', borderTop: '1px solid var(--border)', flexShrink: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderTop: '1px solid var(--border)', flexShrink: 0 }}>
                 <button
-                  onClick={() => setShowConvertModal(false)}
-                  style={{ padding: '10px 20px', background: 'var(--gray-200)', color: 'var(--text)', border: 'none', borderRadius: 'var(--r)', cursor: 'pointer', fontSize: '14px', fontWeight: '500' }}
+                  onClick={() => setShowCoOwnerModal(true)}
+                  style={{ padding: '10px 20px', background: 'var(--primary)', color: 'white', border: 'none', borderRadius: 'var(--r)', cursor: 'pointer', fontSize: '14px', fontWeight: '500' }}
                 >
-                  Cancel
+                  Select Co-Owner
                 </button>
-                <button
-                  onClick={async () => {
-                    if (isConverting) return;
-                    if (!convertAccountName) {
-                      toast.error('Please enter account name');
-                      return;
-                    }
-                    const currentUserName = getApiUserName(user);
-                    const leadId = selectedRows.length === 1 ? selectedRows[0] : (selectedLead?.id || selectedUser?.id);
-                    if (!leadId) {
-                      toast.error('No lead selected');
-                      return;
-                    }
-
-                    // Check if user can convert this lead based on contact owner
-                    const targetLead = leads.find(l => String(l.id) === String(leadId)) || selectedLead || selectedUser;
-                    const raw = targetLead?._raw || {};
-                    const leadContactOwner = targetLead?.contactOwner || raw?.owner || raw?.contact_owner || raw?.owner_name || '';
-                    if (!canModifyLead(currentUserName, leadContactOwner)) {
-                      toast.error('You can only convert leads where you are the contact owner');
-                      return;
-                    }
-
-                    setIsConverting(true);
-
-                    // Close both modals immediately so user returns to previous page view
-                    setShowConvertModal(false);
-                    setShowUserModal(false);
-                    setSelectedUser(null);
-                    setSelectedLead(null);
-
-                    toast.loading('Converting lead to account...', { id: 'convert-lead-toast' });
-
-                    try {
-                      const apiUrl = import.meta.env.VITE_LEAD_MOVE_TO_ACCOUNT_API_URL;
-                      if (!apiUrl) {
-                        toast.dismiss('convert-lead-toast');
-                        toast.error('Move to account API URL not configured');
-                        setIsConverting(false);
+                <div style={{ display: 'flex', gap: '12px' }}>
+                  <button
+                    onClick={() => setShowConvertModal(false)}
+                    style={{ padding: '10px 20px', background: 'var(--gray-200)', color: 'var(--text)', border: 'none', borderRadius: 'var(--r)', cursor: 'pointer', fontSize: '14px', fontWeight: '500' }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={async () => {
+                      if (isConverting) return;
+                      if (!convertAccountName) {
+                        toast.error('Please enter account name');
                         return;
                       }
-                      const response = await fetch(apiUrl, {
-                        method: 'PUT',
-                        headers: {
-                          'Content-Type': 'application/json',
-                        },
-                        body: JSON.stringify({
-                          id: String(leadId),
-                          account_name: convertAccountName || '',
-                          website: convertWebsite || '',
-                          description: '',
-                          account_type: convertAccountType || '',
-                          deal_present: 'No',
-                          user: currentUserName
-                        })
-                      });
-                      if (!response.ok) {
-                        const errorText = await response.text();
-                        console.error('Error moving to account:', errorText);
+                      const currentUserName = getApiUserName(user);
+                      const leadId = selectedUser?.id || selectedLead?.id || (selectedRows.length === 1 ? selectedRows[0] : null);
+                      if (!leadId) {
+                        toast.error('No lead selected');
+                        return;
+                      }
+
+                      // Check if user can convert this lead based on contact owner
+                      const targetLead = leads.find(l => String(l.id) === String(leadId)) || selectedLead || selectedUser;
+                      const raw = targetLead?._raw || {};
+                      const leadContactOwner = targetLead?.contactOwner || raw?.owner || raw?.contact_owner || raw?.owner_name || '';
+                      if (!canModifyLead(currentUserName, leadContactOwner)) {
+                        toast.error('You can only convert leads where you are the contact owner');
+                        return;
+                      }
+
+                      setIsConverting(true);
+
+                      // Close both modals immediately so user returns to previous page view
+                      setShowConvertModal(false);
+                      setShowUserModal(false);
+                      setSelectedUser(null);
+                      setSelectedLead(null);
+
+                      toast.loading('Converting lead to account...', { id: 'convert-lead-toast' });
+
+                      try {
+                        const apiUrl = import.meta.env.VITE_LEAD_MOVE_TO_ACCOUNT_API_URL;
+                        if (!apiUrl) {
+                          toast.dismiss('convert-lead-toast');
+                          toast.error('Move to account API URL not configured');
+                          setIsConverting(false);
+                          return;
+                        }
+                        const response = await fetch(apiUrl, {
+                          method: 'PUT',
+                          headers: {
+                            'Content-Type': 'application/json',
+                          },
+                          body: JSON.stringify({
+                            id: String(leadId),
+                            account_name: convertAccountName || '',
+                            website: convertWebsite || '',
+                            description: '',
+                            account_type: convertAccountType || '',
+                            co_owner: convertCoOwner || '',
+                            deal_present: 'No',
+                            user: currentUserName
+                          })
+                        });
+                        if (!response.ok) {
+                          const errorText = await response.text();
+                          console.error('Error moving to account:', errorText);
+                          toast.dismiss('convert-lead-toast');
+                          const cleanMsg = extractErrorMessage(errorText, 'Failed to convert lead');
+                          throw new Error(cleanMsg);
+                        }
+                        const result = await response.json();
+
+
                         toast.dismiss('convert-lead-toast');
-                        const cleanMsg = extractErrorMessage(errorText, 'Failed to convert lead');
-                        throw new Error(cleanMsg);
+
+                        if (result.success || result.message) {
+                          toast.success('Lead converted successfully!');
+                          setConvertAccountName('');
+                          setConvertWebsite('');
+                          setConvertAccountType('');
+                          setConvertCoOwner('');
+                          setSelectedRows([]);
+                          fetchLeads();
+                        } else {
+                          const cleanMsg = extractErrorMessage(result, 'Failed to convert lead');
+                          toast.error(cleanMsg);
+                        }
+                      } catch (err) {
+                        console.error('Error moving to account:', err);
+                        toast.dismiss('convert-lead-toast');
+                        toast.error(extractErrorMessage(err, 'Failed to convert lead'));
+                      } finally {
+                        isConvertingRef.current = false;
+                        setIsConverting(false);
                       }
-                      const result = await response.json();
-
-
-                      toast.dismiss('convert-lead-toast');
-
-                      if (result.success || result.message) {
-                        toast.success('Lead converted successfully!');
-                        setConvertAccountName('');
-                        setConvertWebsite('');
-                        setConvertAccountType('');
-                        setSelectedRows([]);
-                        fetchLeads();
-                      } else {
-                        const cleanMsg = extractErrorMessage(result, 'Failed to convert lead');
-                        toast.error(cleanMsg);
-                      }
-                    } catch (err) {
-                      console.error('Error moving to account:', err);
-                      toast.dismiss('convert-lead-toast');
-                      toast.error(extractErrorMessage(err, 'Failed to convert lead'));
-                    } finally {
-                      isConvertingRef.current = false;
-                      setIsConverting(false);
-                    }
-                  }}
-                  disabled={isConverting || !convertAccountName}
-                  style={{
-                    padding: '10px 20px',
-                    background: 'var(--green-600)',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: 'var(--r)',
-                    cursor: isConverting || !convertAccountName ? 'not-allowed' : 'pointer',
-                    fontSize: '14px',
-                    fontWeight: '500',
-                    opacity: isConverting || !convertAccountName ? 0.5 : 1
-                  }}
-                >
-                  {isConverting ? 'Converting...' : 'Convert'}
-                </button>
+                    }}
+                    disabled={isConverting || !convertAccountName}
+                    style={{
+                      padding: '10px 20px',
+                      background: 'var(--green-600)',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: 'var(--r)',
+                      cursor: isConverting || !convertAccountName ? 'not-allowed' : 'pointer',
+                      fontSize: '14px',
+                      fontWeight: '500',
+                      opacity: isConverting || !convertAccountName ? 0.5 : 1
+                    }}
+                  >
+                    {isConverting ? 'Converting...' : 'Convert'}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
