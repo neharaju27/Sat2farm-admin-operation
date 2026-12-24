@@ -4391,10 +4391,31 @@ const parseCsvCoordinatePairs = (content) => {
 
                   return (
                     <div>
-                      <div style={{backgroundColor: 'var(--bg-1)', padding: '8px 12px', margin: '8px 0 4px 0', borderRadius: '4px', border: '1px solid var(--border)'}}>
+                      <div style={{backgroundColor: 'var(--bg-1)', padding: '8px 12px', margin: '8px 0 4px 0', borderRadius: '4px', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
                         <span style={{fontWeight: '600', color: 'var(--text-1)', fontSize: '13px'}}>
                           {startIdx + 1} to {endIdx} farm ids in {groupNumber}
                         </span>
+                        <button
+                          onClick={handleDownloadRecentFarms}
+                          disabled={opsRecentFarmsLoading || opsRecentFarms.length === 0}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '6px 14px',
+                            background: 'var(--green-600)',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: 'var(--r)',
+                            cursor: 'pointer',
+                            fontSize: '13px',
+                            fontWeight: '500',
+                            opacity: (opsRecentFarmsLoading || opsRecentFarms.length === 0) ? 0.5 : 1
+                          }}
+                        >
+                          <Download size={14} />
+                          Download
+                        </button>
                       </div>
                       <div style={{overflowX: 'auto', WebkitOverflowScrolling: 'touch', width: '100%'}}>
                         <table style={{width: '100%', minWidth: '1100px', borderCollapse: 'collapse', fontSize: '14px'}}>
@@ -4728,34 +4749,8 @@ const parseCsvCoordinatePairs = (content) => {
       {(currentRole === 'client' || currentRole === 'manager' || currentRole === 'partner') && (
         <div className="card" style={{marginBottom: '16px', marginLeft: '24px', marginRight: '24px'}}>
           <div className="card-head" style={{display: 'flex', flexDirection: 'column', gap: '12px'}}>
-            <div style={{display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative', width: '100%'}}>
+            <div style={{display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%'}}>
               <span className="card-title">{t('top50Farms')}</span>
-              {(currentRole === 'manager' || currentRole === 'partner') && (
-                <button
-                  onClick={handleDownloadRecentFarms}
-                  disabled={recentFarmsLoading || (selectedView === 'added' && recentFarms.length === 0) || (selectedView === 'expiring' && expiringFarms.length === 0)}
-                  style={{
-                    position: 'absolute',
-                    right: 0,
-                    top: 0,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '6px 12px',
-                    background: 'var(--green-600)',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: 'var(--r)',
-                    cursor: 'pointer',
-                    fontSize: '12px',
-                    fontWeight: '500',
-                    opacity: (recentFarmsLoading || (selectedView === 'added' && recentFarms.length === 0) || (selectedView === 'expiring' && expiringFarms.length === 0)) ? 0.5 : 1
-                  }}
-                >
-                  <Download size={14} />
-                  Download
-                </button>
-              )}
             </div>
             <div style={{display: 'flex', gap: '8px'}}>
               <button
@@ -4815,13 +4810,36 @@ const parseCsvCoordinatePairs = (content) => {
                   const endIdx = Math.min(startIdx + 10, currentFarms.length);
                   const groupFarms = currentFarms.slice(startIdx, endIdx);
                   const groupNumber = activePage + 1;
-                  
+
                   return (
                     <div>
-                      <div style={{backgroundColor: 'var(--bg-1)', padding: '8px 12px', margin: '8px 0 4px 0', borderRadius: '4px', border: '1px solid var(--border)'}}>
+                      <div style={{backgroundColor: 'var(--bg-1)', padding: '8px 12px', margin: '8px 0 4px 0', borderRadius: '4px', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
                         <span style={{fontWeight: '600', color: 'var(--text-1)', fontSize: '13px'}}>
                           {startIdx + 1} to {endIdx} farm ids in {groupNumber}
                         </span>
+                        {(currentRole === 'manager' || currentRole === 'partner') && (
+                          <button
+                            onClick={handleDownloadRecentFarms}
+                            disabled={recentFarmsLoading || (selectedView === 'added' && recentFarms.length === 0) || (selectedView === 'expiring' && expiringFarms.length === 0)}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              padding: '6px 14px',
+                              background: 'var(--green-600)',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: 'var(--r)',
+                              cursor: 'pointer',
+                              fontSize: '13px',
+                              fontWeight: '500',
+                              opacity: (recentFarmsLoading || (selectedView === 'added' && recentFarms.length === 0) || (selectedView === 'expiring' && expiringFarms.length === 0)) ? 0.5 : 1
+                            }}
+                          >
+                            <Download size={14} />
+                            Download
+                          </button>
+                        )}
                       </div>
                       <div style={{overflowX: 'auto', WebkitOverflowScrolling: 'touch', width: '100%'}}>
                         <table style={{width: '100%', minWidth: '1100px', borderCollapse: 'collapse', fontSize: '14px'}}>
