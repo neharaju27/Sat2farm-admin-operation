@@ -9027,25 +9027,6 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                       )}
                     </div>
                     <div>
-                      <label style={{ display: 'block', marginBottom: '4px', color: 'var(--text-3)', fontSize: '12px' }}>Interested</label>
-                      <select
-                        name="interested"
-                        style={{
-                          width: '100%',
-                          padding: '10px',
-                          background: 'var(--surface)',
-                          border: '1px solid var(--border)',
-                          borderRadius: 'var(--r)',
-                          color: 'var(--text)',
-                          fontSize: '14px'
-                        }}
-                      >
-                        <option value="">Select</option>
-                        <option value="Yes">Yes</option>
-                        <option value="No">No</option>
-                      </select>
-                    </div>
-                    <div>
                       <label style={{ display: 'block', marginBottom: '4px', color: 'var(--text-3)', fontSize: '12px' }}>Industry</label>
                       <select
                         name="industry"
