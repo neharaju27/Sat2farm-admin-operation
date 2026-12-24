@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, MoreVertical, RefreshCw, AlertCircle } from 'lucide-react';
+import { X, MoreVertical, RefreshCw, AlertCircle, Download } from 'lucide-react';
 import { normalizeUserRole } from '../utils/roleUtils';
 import toast from 'react-hot-toast';
 import axios from 'axios';
@@ -1477,6 +1477,82 @@ const parseCsvCoordinatePairs = (content) => {
       setExpiringFarmsError('Failed to fetch expiring farms');
     } finally {
       setExpiringFarmsLoading(false);
+    }
+  };
+
+  // Function to download recent farms as CSV
+  const handleDownloadRecentFarms = async () => {
+    try {
+      // Get user mobile number from login storage
+      const storedAuth = localStorage.getItem('sat2farm_auth');
+      let userMobileNumber = null;
+
+      if (storedAuth) {
+        try {
+          const authData = JSON.parse(storedAuth);
+          userMobileNumber = authData.phone_number;
+        } catch (e) {
+          console.error('Error parsing auth data:', e);
+        }
+      }
+
+      if (!userMobileNumber) {
+        toast.error('User mobile number not found. Please login again.');
+        return;
+      }
+
+      // Check if user is partner (super admin) or manager
+      const originalRole = user?.role || user?.user_role || '';
+      const isPartner = originalRole.toLowerCase() === 'partner';
+      
+      // Select appropriate API based on role
+      let apiUrl;
+      if (isPartner) {
+        apiUrl = import.meta.env.VITE_FETCH_50_FARMS_PARTNER_API_URL;
+      } else {
+        apiUrl = import.meta.env.VITE_FETCH_50_FARMS_API_URL;
+      }
+
+      if (!apiUrl) {
+        toast.error('Download API URL not configured');
+        return;
+      }
+
+      // Build URL with download parameter
+      const paramKey = isPartner ? 'phone_number' : 'mobile_no';
+      const downloadUrl = `${apiUrl}?${paramKey}=${userMobileNumber}&download=1`;
+
+      toast.loading('Downloading farms...', { id: 'download-farms' });
+
+      // Fetch the CSV file
+      const response = await fetch(downloadUrl, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      // Get the blob from response
+      const blob = await response.blob();
+      
+      // Create download link
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `${selectedView}_farms_${new Date().toISOString().split('T')[0]}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      toast.success('Farms downloaded successfully', { id: 'download-farms' });
+    } catch (error) {
+      console.error('Error downloading farms:', error);
+      toast.error('Failed to download farms', { id: 'download-farms' });
     }
   };
 
@@ -4652,7 +4728,35 @@ const parseCsvCoordinatePairs = (content) => {
       {(currentRole === 'client' || currentRole === 'manager' || currentRole === 'partner') && (
         <div className="card" style={{marginBottom: '16px', marginLeft: '24px', marginRight: '24px'}}>
           <div className="card-head" style={{display: 'flex', flexDirection: 'column', gap: '12px'}}>
-            <span className="card-title">{t('top50Farms')}</span>
+            <div style={{display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative', width: '100%'}}>
+              <span className="card-title">{t('top50Farms')}</span>
+              {(currentRole === 'manager' || currentRole === 'partner') && (
+                <button
+                  onClick={handleDownloadRecentFarms}
+                  disabled={recentFarmsLoading || (selectedView === 'added' && recentFarms.length === 0) || (selectedView === 'expiring' && expiringFarms.length === 0)}
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '6px 12px',
+                    background: 'var(--green-600)',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: 'var(--r)',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    fontWeight: '500',
+                    opacity: (recentFarmsLoading || (selectedView === 'added' && recentFarms.length === 0) || (selectedView === 'expiring' && expiringFarms.length === 0)) ? 0.5 : 1
+                  }}
+                >
+                  <Download size={14} />
+                  Download
+                </button>
+              )}
+            </div>
             <div style={{display: 'flex', gap: '8px'}}>
               <button
                 className={`btn btn-sm ${selectedView === 'added' ? 'btn-primary' : 'btn-outline'}`}
