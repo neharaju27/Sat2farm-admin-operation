@@ -995,6 +995,10 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
   const [convertAccountName, setConvertAccountName] = useState('');
   const [convertWebsite, setConvertWebsite] = useState('');
   const [convertAccountType, setConvertAccountType] = useState('');
+// Bulk Email Modal
+const [showBulkEmailModal, setShowBulkEmailModal] = useState(false);
+const [bulkEmailTemplate, setBulkEmailTemplate] = useState('first_followup');
+const [isSendingBulkEmail, setIsSendingBulkEmail] = useState(false);
 
   // Helper to construct query parameter keys with _is, _is_not, or _contains suffixes
   const getFilterQueryParamKey = (property, operator = 'is') => {
@@ -2977,6 +2981,123 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
   };
 
 
+const handleSendBulkEmail = async () => {
+  if (isSendingBulkEmail) return;
+
+  // Validate selected leads
+  if (!selectedRows || selectedRows.length === 0) {
+    toast.error('Please select at least one lead');
+    return;
+  }
+
+  // Get logged-in user's phone number
+  let phoneNumber =
+    user?.phone_number ||
+    user?.mobile_number ||
+    user?.phone ||
+    '';
+  const url = import.meta.env.VITE_BULK_EMAIL_SEND_API_URL;
+  if (!url) {
+    toast.error('Bulk email API URL is not configured');
+    setIsSendingBulkEmail(false);
+    return;
+  }
+  // Fallback to localStorage authentication data
+  if (!phoneNumber) {
+    try {
+      const stored = localStorage.getItem('sat2farm_auth');
+
+      if (stored) {
+        const parsed = JSON.parse(stored);
+
+        phoneNumber =
+          parsed?.phone_number ||
+          parsed?.mobile_number ||
+          parsed?.phone ||
+          parsed?.user?.phone_number ||
+          parsed?.user?.mobile_number ||
+          parsed?.user?.phone ||
+          '';
+      }
+    } catch (error) {
+      console.error('Unable to retrieve user phone number:', error);
+    }
+  }
+
+  if (!phoneNumber) {
+    toast.error('User phone number not found. Please check login details.');
+    return;
+  }
+
+  const payload = {
+    phone_number: String(phoneNumber),
+    role: userRole || 'sales',
+    lead_id: selectedRows.map(id => Number(id)),
+    template_status: bulkEmailTemplate
+  };
+
+  setIsSendingBulkEmail(true);
+
+  toast.loading('Sending bulk email request...', {
+    id: 'bulk-email-toast'
+  });
+
+  try {
+    const response = await fetch(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      }
+    );
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        extractErrorMessage(result, 'Failed to send bulk email')
+      );
+    }
+
+    toast.dismiss('bulk-email-toast');
+
+    if (result.success === false) {
+      throw new Error(
+        extractErrorMessage(result, 'Bulk email request failed')
+      );
+    }
+
+    toast.success(
+      result.message || 'Bulk email request submitted successfully!'
+    );
+
+    // Close modal
+    setShowBulkEmailModal(false);
+
+    // Reset template
+    setBulkEmailTemplate('first_followup');
+
+    // Clear selected leads
+    setSelectedRows([]);
+
+    setShowMoreDropdown(false);
+
+  } catch (error) {
+    console.error('Bulk Email API Error:', error);
+
+    toast.dismiss('bulk-email-toast');
+
+    toast.error(
+      extractErrorMessage(error, 'Unable to send bulk emails')
+    );
+
+  } finally {
+    setIsSendingBulkEmail(false);
+  }
+};
 
   return (
     <div className="main-full">
@@ -3220,27 +3341,67 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
           </label>
         </div>
 
-        {/* More Dropdown Button - Shows when items are selected */}
+
+        {/* More Dropdown and Bulk Email Buttons - Show only when rows are selected */}
         {selectedRows.length > 0 && (
           <div style={{ marginBottom: '16px', position: 'relative' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '13px', color: 'var(--text-3)' }}>{selectedRows.length} item(s) selected</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+
+              <span style={{ fontSize: '13px', color: 'var(--text-3)' }}>
+                {selectedRows.length} item(s) selected
+              </span>
+
+              {/* More Dropdown */}
               <div style={{ position: 'relative' }}>
                 <button
                   onClick={() => setShowMoreDropdown(!showMoreDropdown)}
-                  style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', background: 'var(--green-600)', color: 'white', border: 'none', borderRadius: 'var(--r)', cursor: 'pointer', fontSize: '14px', fontWeight: '500' }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '8px 16px',
+                    background: 'var(--green-600)',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: 'var(--r)',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    fontWeight: '500'
+                  }}
                 >
                   More <ChevronDown size={16} />
                 </button>
+
                 {showMoreDropdown && (
-                  <div style={{ position: 'absolute', top: '100%', left: 0, marginTop: '4px', background: 'white', border: '1px solid var(--border)', borderRadius: 'var(--r)', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', zIndex: 100, minWidth: '160px' }}>
+                  <div style={{
+                    position: 'absolute',
+                    top: '100%',
+                    left: 0,
+                    marginTop: '4px',
+                    background: 'white',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--r)',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                    zIndex: 100,
+                    minWidth: '160px'
+                  }}>
                     {selectedRows.length === 1 && (() => {
                       const currentUserName = getApiUserName(user);
                       const leadId = selectedRows[0];
-                      const targetLead = leads.find(l => String(l.id) === String(leadId));
+                      const targetLead = leads.find(
+                        l => String(l.id) === String(leadId)
+                      );
                       const raw = targetLead?._raw || {};
-                      const leadContactOwner = targetLead?.contactOwner || raw?.owner || raw?.contact_owner || raw?.owner_name || '';
-                      const canConvert = canModifyLead(currentUserName, leadContactOwner) && targetLead?.interested === 'Yes';
+                      const leadContactOwner =
+                        targetLead?.contactOwner ||
+                        raw?.owner ||
+                        raw?.contact_owner ||
+                        raw?.owner_name || '';
+
+                      const canConvert =
+                        canModifyLead(currentUserName, leadContactOwner) &&
+                        targetLead?.interested === 'Yes';
+
                       return canConvert ? (
                         <button
                           onClick={() => {
@@ -3250,14 +3411,23 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                             setConvertWebsite('');
                             setConvertAccountType('');
                           }}
-                          style={{ width: '100%', padding: '10px 16px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: 'var(--text)', borderBottom: '1px solid var(--border-soft)' }}
-                          onMouseEnter={(e) => e.currentTarget.style.background = 'var(--gray-100)'}
-                          onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+                          style={{
+                            width: '100%',
+                            padding: '10px 16px',
+                            background: 'none',
+                            border: 'none',
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            fontSize: '14px',
+                            color: 'var(--text)',
+                            borderBottom: '1px solid var(--border-soft)'
+                          }}
                         >
                           Convert
                         </button>
                       ) : null;
                     })()}
+
                     <button
                       onClick={() => {
                         setShowMoreDropdown(false);
@@ -3265,21 +3435,39 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                         setSelectedFieldToUpdate('');
                         setUpdateFieldValue('');
                       }}
-                      style={{ width: '100%', padding: '10px 16px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: 'var(--text)', borderBottom: '1px solid var(--border-soft)' }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = 'var(--gray-100)'}
-                      onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+                      style={{
+                        width: '100%',
+                        padding: '10px 16px',
+                        background: 'none',
+                        border: 'none',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        fontSize: '14px',
+                        color: 'var(--text)',
+                        borderBottom: '1px solid var(--border-soft)'
+                      }}
+                      onMouseEnter={e => e.currentTarget.style.background = 'var(--gray-100)'}
+                      onMouseLeave={e => e.currentTarget.style.background = 'none'}
                     >
                       Update Fields
                     </button>
+
                     {isOperationRole && (
                       <button
                         onClick={() => {
                           setShowMoreDropdown(false);
                           setShowDeleteConfirmModal(true);
                         }}
-                        style={{ width: '100%', padding: '10px 16px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', fontSize: '14px', color: '#ef4444' }}
-                        onMouseEnter={(e) => e.currentTarget.style.background = 'var(--red-50)'}
-                        onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+                        style={{
+                          width: '100%',
+                          padding: '10px 16px',
+                          background: 'none',
+                          border: 'none',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          fontSize: '14px',
+                          color: '#ef4444'
+                        }}
                       >
                         Delete
                       </button>
@@ -3287,9 +3475,58 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
                   </div>
                 )}
               </div>
+
+              {/* Send Bulk Email Button - Next to More */}
+              <button
+                onClick={() => {
+                  setShowBulkEmailModal(true);
+                  setShowMoreDropdown(false);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 16px',
+                  background: 'var(--green-600)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: 'var(--r)',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500'
+                }}
+              >
+                <Mail size={16} />
+                Send Bulk Email
+              </button>
+
             </div>
           </div>
         )}
+
+
+        {/* send bulk emails - send emails to selects leads emails based on slected send status*/}
+        {/* <button
+          onClick={() => {
+            setShowBulkEmailModal(true);
+            setShowMoreDropdown(false);
+          }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '8px 16px',
+            background: 'var(--green-600)',
+            color: 'white',
+            border: 'none',
+            borderRadius: 'var(--r)',
+            cursor: 'pointer',
+            fontSize: '14px',
+            fontWeight: '500'
+          }}
+        >
+          Send Bulk Email
+        </button> */}
 
         {/* Search Results Banner */}
         {isSearching && !loading && (
@@ -9571,6 +9808,259 @@ export default function LeadPipeline({ onPageChange, user: propUser }) {
             </div>
           </div>
         )}
+
+        {/* SEND BULK EMAIL MODAL*/}
+
+        {showBulkEmailModal && (
+          <div
+            onClick={() => {
+              if (!isSendingBulkEmail) {
+                setShowBulkEmailModal(false);
+              }
+            }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(0,0,0,0.55)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 3000,
+              padding: '20px'
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                background: 'var(--surface)',
+                borderRadius: '12px',
+                width: '450px',
+                maxWidth: '100%',
+                boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
+                overflow: 'hidden'
+              }}
+            >
+
+              {/* Modal Header */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '20px 24px',
+                  borderBottom: '1px solid var(--border)'
+                }}
+              >
+                <div>
+                  <h2
+                    style={{
+                      margin: 0,
+                      fontSize: '18px',
+                      fontWeight: '700',
+                      color: 'var(--text)'
+                    }}
+                  >
+                    Send Bulk Email
+                  </h2>
+
+                  <p
+                    style={{
+                      margin: '5px 0 0',
+                      fontSize: '13px',
+                      color: 'var(--text-3)'
+                    }}
+                  >
+                    Select an email template for your selected leads.
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => {
+                    if (!isSendingBulkEmail) {
+                      setShowBulkEmailModal(false);
+                    }
+                  }}
+                  disabled={isSendingBulkEmail}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: 'var(--text-3)'
+                  }}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div
+                style={{
+                  padding: '24px'
+                }}
+              >
+
+                {/* Selected Leads Count */}
+                <div
+                  style={{
+                    padding: '12px 14px',
+                    background: 'var(--gray-100)',
+                    borderRadius: '8px',
+                    marginBottom: '20px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center'
+                  }}
+                >
+                  <span style={{ fontSize: '14px', color: 'var(--text)' }}>
+                    Selected Leads
+                  </span>
+
+                  <strong
+                    style={{
+                      fontSize: '15px',
+                      color: 'var(--green-600)'
+                    }}
+                  >
+                    {selectedRows.length}
+                  </strong>
+                </div>
+
+                {/* Template Dropdown */}
+                <div>
+                  <label
+                    style={{
+                      display: 'block',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      color: 'var(--text)',
+                      marginBottom: '9px'
+                    }}
+                  >
+                    Select Email Template
+                  </label>
+
+                  <select
+                    value={bulkEmailTemplate}
+                    onChange={(e) => setBulkEmailTemplate(e.target.value)}
+                    disabled={isSendingBulkEmail}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid var(--border)',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      color: 'var(--text)',
+                      background: 'var(--surface)',
+                      outline: 'none',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <option value="first_followup">
+                      First Followup
+                    </option>
+
+                    <option value="second_followup">
+                      Second Followup
+                    </option>
+
+                    <option value="third_followup">
+                      Third Followup
+                    </option>
+
+                    <option value="non_responding">
+                      Non Responding
+                    </option>
+
+                    <option value="availability_request">
+                      Availability Request
+                    </option>
+
+                    <option value="commercial_discussion">
+                      Commercial Discussion
+                    </option>
+
+                    <option value="final_reengagement">
+                      Final Reengagement
+                    </option>
+                  </select>
+                </div>
+
+                <p
+                  style={{
+                    fontSize: '12px',
+                    color: 'var(--text-3)',
+                    marginTop: '12px',
+                    lineHeight: '1.5'
+                  }}
+                >
+                  The selected email template will be used for all
+                  {` ${selectedRows.length} `}
+                  selected leads.
+                </p>
+
+              </div>
+
+              {/* Modal Footer */}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: '12px',
+                  padding: '18px 24px',
+                  borderTop: '1px solid var(--border)'
+                }}
+              >
+
+                {/* Cancel Button */}
+                <button
+                  onClick={() => {
+                    if (!isSendingBulkEmail) {
+                      setShowBulkEmailModal(false);
+                      setBulkEmailTemplate('first_followup');
+                    }
+                  }}
+                  disabled={isSendingBulkEmail}
+                  style={{
+                    padding: '10px 20px',
+                    background: 'var(--gray-200)',
+                    color: 'var(--text)',
+                    border: 'none',
+                    borderRadius: '8px',
+                    cursor: isSendingBulkEmail ? 'not-allowed' : 'pointer',
+                    fontSize: '14px',
+                    fontWeight: '500'
+                  }}
+                >
+                  Cancel
+                </button>
+
+                {/* Send Button */}
+                <button
+                  onClick={handleSendBulkEmail}
+                  disabled={isSendingBulkEmail || selectedRows.length === 0}
+                  style={{
+                    padding: '10px 24px',
+                    background: isSendingBulkEmail
+                      ? 'var(--gray-400)'
+                      : 'var(--green-600)',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '8px',
+                    cursor: isSendingBulkEmail ? 'not-allowed' : 'pointer',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    opacity: isSendingBulkEmail ? 0.7 : 1
+                  }}
+                >
+                  {isSendingBulkEmail ? 'Sending...' : 'Send'}
+                </button>
+
+              </div>
+
+            </div>
+          </div>
+        )}
+
 
         {/* Convert Modal */}
         {showConvertModal && (
