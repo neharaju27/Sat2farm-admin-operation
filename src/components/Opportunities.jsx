@@ -617,6 +617,8 @@ export default function Opportunities({ onPageChange, user: propUser }) {
     return apiDefaults;
   });
 
+  const [salesUsers, setSalesUsers] = useState([]);
+
   const [predefinedDealTypes, setPredefinedDealTypes] = useState(() => {
     const saved = localStorage.getItem('opportunities_predefinedDealTypes');
     return saved ? JSON.parse(saved) : ['Trial', 'Starter', 'Growth', 'Enterprises'];
@@ -703,6 +705,28 @@ export default function Opportunities({ onPageChange, user: propUser }) {
       localStorage.setItem('opportunities_predefinedCities', JSON.stringify(predefinedCities));
     }
   }, [predefinedCities]);
+
+  // Fetch sales users for co-owner dropdown
+  useEffect(() => {
+    const fetchSalesUsers = async () => {
+      const salesUsersApiUrl = import.meta.env.VITE_SALES_USERS_API_URL;
+      if (!salesUsersApiUrl) return;
+
+      try {
+        const response = await fetch(`${salesUsersApiUrl}?user=Operation`);
+        if (response.ok) {
+          const data = await response.json();
+          if (data && Array.isArray(data)) {
+            setSalesUsers(data);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching sales users:', error);
+      }
+    };
+
+    fetchSalesUsers();
+  }, []);
 
   // Fetch location dropdown options (country, state, city) dynamically from API on mount / user change
   useEffect(() => {
@@ -983,6 +1007,8 @@ export default function Opportunities({ onPageChange, user: propUser }) {
   const [customOwner, setCustomOwner] = useState('');
   const [showCustomOwnerInput, setShowCustomOwnerInput] = useState(false);
 
+  const [coOwnerDropdownOpen, setCoOwnerDropdownOpen] = useState(false);
+
   const [editingField, setEditingField] = useState(null);
   const [editValue, setEditValue] = useState('');
 
@@ -1099,6 +1125,7 @@ export default function Opportunities({ onPageChange, user: propUser }) {
   const closeAllDropdowns = () => {
     setStatusDropdownOpen(false);
     setOwnerDropdownOpen(false);
+    setCoOwnerDropdownOpen(false);
     setTagsDropdownOpen(false);
     setLeadSourceDropdownOpen(false);
     setIndustryDropdownOpen(false);
@@ -5817,15 +5844,50 @@ export default function Opportunities({ onPageChange, user: propUser }) {
     const targetOpp = opportunities.find(o => String(o.id) === String(leadId)) ||
       (selectedUser && String(selectedUser.id) === String(leadId) ? selectedUser : {});
     const oppContactOwner = targetOpp.contactOwner || targetOpp.owner || targetOpp.contact_owner || targetOpp.owner_name || '';
-    if (!canModifyLead(currentUserName, oppContactOwner)) {
-      toast.error('You can only edit opportunities where you are the contact owner');
-      return;
+
+    // Co-owner field can only be modified by operation users
+    if (fieldName === 'coOwner') {
+      if (user?.role?.toLowerCase().trim() !== 'operation' && user?.role?.toLowerCase().trim() !== 'operations') {
+        toast.error('Only operation users can edit co-owner');
+        return;
+      }
+    } else {
+      if (!canModifyLead(currentUserName, oppContactOwner)) {
+        toast.error('You can only edit opportunities where you are the contact owner');
+        return;
+      }
     }
 
     // Show updating message
     toast.loading('Updating...', { id: 'field-update' });
 
     try {
+      // Special handling for co-owner field
+      if (fieldName === 'coOwner') {
+        const coOwnerUpdateUrl = import.meta.env.VITE_CO_OWNER_UPDATE_API_URL;
+        const apiUrl = `${coOwnerUpdateUrl}?id=${encodeURIComponent(leadId)}&user=Operation&co_owners=${encodeURIComponent(newValue)}`;
+
+        const response = await fetch(apiUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' }
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const result = await response.json();
+        console.log('Co-owner Update API Success:', result);
+
+        setOpportunities(prev => prev.map(o => o.id === leadId ? { ...o, [fieldName]: newValue } : o));
+        if (selectedUser && selectedUser.id === leadId) {
+          setSelectedUser(prev => ({ ...prev, [fieldName]: newValue }));
+        }
+        toast.dismiss('field-update');
+        toast.success('Co-owner updated successfully');
+        return;
+      }
+
       const primaryUrl = import.meta.env.VITE_UPDATE_ACCOUNT_API_URL;
 
       const accountPayload = {
@@ -10024,6 +10086,44 @@ export default function Opportunities({ onPageChange, user: propUser }) {
                             )}
                           </div>
                         </div>
+
+                        {/* Co-Owner */}
+                        {(user?.role?.toLowerCase().trim() === 'operation' || user?.role?.toLowerCase().trim() === 'operations') ? (
+                          <div>
+                            <label style={{ display: 'block', marginBottom: '4px', color: 'var(--text-3)', fontSize: '12px' }}>Co-Owner</label>
+                            <div style={{ position: 'relative' }}>
+                              <div
+                                data-dropdown="true"
+                                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', padding: '8px 12px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', cursor: 'pointer', fontSize: '12px', color: 'var(--text)' }}
+                                onClick={() => {
+                                  closeAllDropdowns();
+                                  setCoOwnerDropdownOpen(!coOwnerDropdownOpen);
+                                }}
+                                onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gray-100)'; }}
+                                onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--surface)'; }}>
+                                <span>{selectedUser.coOwner || 'Select co-owner'}</span><ChevronDown size={14} />
+                              </div>
+                              {coOwnerDropdownOpen && (
+                                <div data-dropdown="true" style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', zIndex: 10, marginTop: '4px', maxHeight: '200px', overflowY: 'auto' }}>
+                                  {salesUsers.map(user => (
+                                    <button key={user} onClick={() => { handleFieldUpdate(selectedUser.id, 'coOwner', user); setCoOwnerDropdownOpen(false); }}
+                                      style={{ width: '100%', padding: '8px 12px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', fontSize: '12px', color: 'var(--text)', borderBottom: '1px solid var(--border-soft)' }}
+                                      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gray-100)'; }}
+                                      onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
+                                    >{user}</button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ) : (
+                          <div>
+                            <label style={{ display: 'block', marginBottom: '4px', color: 'var(--text-3)', fontSize: '12px' }}>Co-Owner</label>
+                            <div style={{ padding: '8px 12px', background: 'var(--gray-100)', border: '1px solid var(--border)', borderRadius: 'var(--r)', fontSize: '12px', color: 'var(--text)' }}>
+                              {selectedUser.coOwner || '-'}
+                            </div>
+                          </div>
+                        )}
 
                         {/* Tags */}
                         <div>

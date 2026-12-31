@@ -113,6 +113,16 @@ export const canModifyLead = (userName, leadContactOwner) => {
 };
 
 /**
+ * Checks if a user has sales role
+ * @param {string} userRole - The user role to check
+ * @returns {boolean} True if user is sales
+ */
+export const isSalesRole = (userRole) => {
+  const normalizedRole = String(userRole || '').toLowerCase().trim();
+  return normalizedRole === 'sales';
+};
+
+/**
  * Checks if a user is the operation role
  * @param {string} userName - The username to check
  * @returns {boolean} True if user is operation

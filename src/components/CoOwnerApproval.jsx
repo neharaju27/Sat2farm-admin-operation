@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Send, Check, X, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-const CoOwnerApproval = ({ 
-  coOwner, 
-  leadId, 
+const CoOwnerApproval = ({
+  coOwner,
+  leadId,
   onApprovalSent,
-  currentUserName 
+  currentUserName,
+  userRole,
+  accountName
 }) => {
   const [isSending, setIsSending] = useState(false);
   const [approvalStatus, setApprovalStatus] = useState(null); // 'pending', 'approved', 'rejected'
@@ -21,9 +23,22 @@ const CoOwnerApproval = ({
     }
   }, [leadId]);
 
-  const handleSendApproval = () => {
+  // Clear approval status when co-owner changes (allows resubmission after rejection)
+  useEffect(() => {
+    if (coOwner) {
+      setApprovalStatus(null);
+      localStorage.removeItem(`coOwnerApproval_${leadId}`);
+    }
+  }, [coOwner, leadId]);
+
+  const handleSendApproval = async () => {
+    if (!accountName) {
+      toast.error('Please enter account name first');
+      return;
+    }
+
     if (!coOwner) {
-      toast.error('Please select a co-owner first');
+      toast.error('Please select an account owner first');
       return;
     }
 
@@ -32,31 +47,83 @@ const CoOwnerApproval = ({
       return;
     }
 
+    if (!currentUserName) {
+      toast.error('User not authenticated');
+      return;
+    }
+
     setIsSending(true);
 
-    // Simulate sending - just trigger callback with notification data
-    setTimeout(() => {
-      const notificationData = {
-        id: Date.now(),
-        lead_id: String(leadId),
-        co_owner: coOwner,
-        requested_by: currentUserName,
-        status: 'pending',
-        created_at: new Date().toISOString()
-      };
-      
-      toast.success('Approval request sent successfully');
-      setApprovalStatus('pending');
-      
-      // Save approval status to localStorage
-      localStorage.setItem(`coOwnerApproval_${leadId}`, JSON.stringify('pending'));
-      
-      if (onApprovalSent) {
-        onApprovalSent(notificationData);
+    // Check if user is sales role - if so, call API
+    const isSales = String(userRole || '').toLowerCase().trim() === 'sales';
+
+    if (isSales) {
+      try {
+        // Call the convert API directly for sales role
+        const apiUrl = `${import.meta.env.VITE_LEAD_MOVE_TO_ACCOUNT_API_URL}?id=${leadId}&user=${encodeURIComponent(currentUserName)}&account_name=${encodeURIComponent(accountName)}&co_owners=${encodeURIComponent(coOwner)}`;
+
+        const response = await fetch(apiUrl, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const result = await response.json();
+
+        const notificationData = {
+          id: Date.now(),
+          lead_id: String(leadId),
+          co_owner: coOwner,
+          requested_by: currentUserName,
+          status: 'pending',
+          created_at: new Date().toISOString()
+        };
+
+        toast.success('Approval request sent successfully');
+        setApprovalStatus('pending');
+
+        // Save approval status to localStorage
+        localStorage.setItem(`coOwnerApproval_${leadId}`, JSON.stringify('pending'));
+
+        if (onApprovalSent) {
+          onApprovalSent(notificationData);
+        }
+      } catch (error) {
+        console.error('Error converting lead to account:', error);
+        toast.error('Failed to convert lead to account');
+      } finally {
+        setIsSending(false);
       }
-      
-      setIsSending(false);
-    }, 500);
+    } else {
+      // For non-sales roles, use the simulated approach
+      setTimeout(() => {
+        const notificationData = {
+          id: Date.now(),
+          lead_id: String(leadId),
+          co_owner: coOwner,
+          requested_by: currentUserName,
+          status: 'pending',
+          created_at: new Date().toISOString()
+        };
+
+        toast.success('Approval request sent successfully');
+        setApprovalStatus('pending');
+
+        // Save approval status to localStorage
+        localStorage.setItem(`coOwnerApproval_${leadId}`, JSON.stringify('pending'));
+
+        if (onApprovalSent) {
+          onApprovalSent(notificationData);
+        }
+
+        setIsSending(false);
+      }, 500);
+    }
   };
 
   const getStatusIcon = () => {
