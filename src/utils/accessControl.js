@@ -111,3 +111,23 @@ export const canModifyLead = (userName, leadContactOwner) => {
   // If restricted, user can only modify leads where they are the contact owner
   return normalizeUserName(leadContactOwner) === normalizeUserName(userName);
 };
+
+/**
+ * Checks if a user has sales role
+ * @param {string} userRole - The user role to check
+ * @returns {boolean} True if user is sales
+ */
+export const isSalesRole = (userRole) => {
+  const normalizedRole = String(userRole || '').toLowerCase().trim();
+  return normalizedRole === 'sales';
+};
+
+/**
+ * Checks if a user is the operation role
+ * @param {string} userName - The username to check
+ * @returns {boolean} True if user is operation
+ */
+export const isOperationUser = (userName) => {
+  const normalized = normalizeUserName(userName);
+  return normalized === 'operation' || normalized.includes('operation');
+};
