@@ -907,6 +907,8 @@ export default function Opportunities({ onPageChange, user: propUser }) {
           dealPresent: opp.deal_present || 0,
           website: opp.website || '',
           accountType: opp.account_type || '',
+          coOwner: opp.co_owner || '',
+          coOwnerStatus: opp.co_owner_status || '',
           modifiedTime: modifiedTime,
           taskStatus: opp.task_status || opp.task_state || opp.latest_task_status || opp.task_name || opp.task || opp.status_task || (opp.task_completed ? 'Completed' : opp.has_pending_task ? 'Pending' : ''),
           taskName: opp.task_name || opp.task_title || opp.latest_task_name || '',
@@ -2021,6 +2023,8 @@ export default function Opportunities({ onPageChange, user: propUser }) {
             dealPresent: opp.deal_present || 0,
             website: opp.website || '',
             accountType: opp.account_type || '',
+            coOwner: opp.co_owner || '',
+            coOwnerStatus: opp.co_owner_status || '',
             modifiedTime: modifiedTime
           };
         });
@@ -2437,6 +2441,8 @@ export default function Opportunities({ onPageChange, user: propUser }) {
             dealPresent: opp.deal_present || 0,
             website: opp.website || '',
             accountType: opp.account_type || '',
+            coOwner: opp.co_owner || '',
+            coOwnerStatus: opp.co_owner_status || '',
             modifiedTime: modifiedTime
           };
         });
@@ -6401,6 +6407,8 @@ export default function Opportunities({ onPageChange, user: propUser }) {
                       <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', minWidth: '100px' }}>No. of Deals</th>
                       <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', minWidth: '120px' }}>Account Type</th>
                       <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', minWidth: '130px' }}>Contact Owner</th>
+                      <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', minWidth: '120px' }}>Co-Owner</th>
+                      <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', minWidth: '120px' }}>Co-Owner Status</th>
                       <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', minWidth: '100px' }}>City</th>
                       <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', minWidth: '100px' }}>State</th>
                       <th style={{ padding: '8px 12px', textAlign: 'left', fontWeight: '600', color: 'var(--text)', whiteSpace: 'nowrap', borderRight: '1px solid var(--border)', minWidth: '100px' }}>Country</th>
@@ -6417,7 +6425,7 @@ export default function Opportunities({ onPageChange, user: propUser }) {
                   <tbody>
                     {loading ? (
                       <tr>
-                        <td colSpan="22" style={{ padding: '0', background: '#fafafa' }}>
+                        <td colSpan="24" style={{ padding: '0', background: '#fafafa' }}>
                           <SatyuktLoader
                             message={
                               searchTerm
@@ -6431,7 +6439,7 @@ export default function Opportunities({ onPageChange, user: propUser }) {
                       </tr>
                     ) : filteredOpportunities.length === 0 ? (
                       <tr>
-                        <td colSpan="22" style={{ padding: '0', background: '#ffffff' }}>
+                        <td colSpan="24" style={{ padding: '0', background: '#ffffff' }}>
                           <SatyuktEmptyState
                             title="No accounts to display"
                             subtitle="Accounts from Satyukt CRM will appear here."
@@ -6537,6 +6545,8 @@ export default function Opportunities({ onPageChange, user: propUser }) {
                               </button>
                             </div>
                           </td>
+                          <td style={{ padding: '8px 12px', color: 'var(--text)', textAlign: 'left', borderRight: '1px solid var(--border)', width: '120px', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={opp.coOwner || ''}>{opp.coOwner || '-'}</td>
+                          <td style={{ padding: '8px 12px', color: 'var(--text)', textAlign: 'left', borderRight: '1px solid var(--border)', width: '120px', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={opp.coOwnerStatus || ''}>{opp.coOwnerStatus || '-'}</td>
                           <td style={{ padding: '8px 12px', color: 'var(--text)', textAlign: 'left', borderRight: '1px solid var(--border)', width: '100px', maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={opp.city}>{opp.city}</span>
@@ -10088,42 +10098,46 @@ export default function Opportunities({ onPageChange, user: propUser }) {
                         </div>
 
                         {/* Co-Owner */}
-                        {(user?.role?.toLowerCase().trim() === 'operation' || user?.role?.toLowerCase().trim() === 'operations') ? (
-                          <div>
-                            <label style={{ display: 'block', marginBottom: '4px', color: 'var(--text-3)', fontSize: '12px' }}>Co-Owner</label>
-                            <div style={{ position: 'relative' }}>
-                              <div
-                                data-dropdown="true"
-                                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', padding: '8px 12px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', cursor: 'pointer', fontSize: '12px', color: 'var(--text)' }}
-                                onClick={() => {
-                                  closeAllDropdowns();
-                                  setCoOwnerDropdownOpen(!coOwnerDropdownOpen);
-                                }}
-                                onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gray-100)'; }}
-                                onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--surface)'; }}>
-                                <span>{selectedUser.coOwner || 'Select co-owner'}</span><ChevronDown size={14} />
-                              </div>
-                              {coOwnerDropdownOpen && (
-                                <div data-dropdown="true" style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', zIndex: 10, marginTop: '4px', maxHeight: '200px', overflowY: 'auto' }}>
-                                  {salesUsers.map(user => (
-                                    <button key={user} onClick={() => { handleFieldUpdate(selectedUser.id, 'coOwner', user); setCoOwnerDropdownOpen(false); }}
+                        <div>
+                          <label style={{ display: 'block', marginBottom: '4px', color: 'var(--text-3)', fontSize: '12px' }}>Co-Owner</label>
+                          <div style={{ position: 'relative' }}>
+                            {(user?.role?.toLowerCase().trim() === 'operation' || user?.role?.toLowerCase().trim() === 'operations') ? (
+                              <>
+                                <div
+                                  data-dropdown="true"
+                                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', padding: '8px 12px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', cursor: 'pointer', fontSize: '12px', color: 'var(--text)' }}
+                                  onClick={() => {
+                                    closeAllDropdowns();
+                                    setCoOwnerDropdownOpen(!coOwnerDropdownOpen);
+                                  }}
+                                  onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gray-100)'; }}
+                                  onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--surface)'; }}>
+                                  <span>{selectedUser.coOwner || 'Select co-owner'}</span><ChevronDown size={14} />
+                                </div>
+                                {coOwnerDropdownOpen && (
+                                  <div data-dropdown="true" style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--r)', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', zIndex: 10, marginTop: '4px', maxHeight: '200px', overflowY: 'auto' }}>
+                                    <button onClick={() => { handleFieldUpdate(selectedUser.id, 'coOwner', ''); setCoOwnerDropdownOpen(false); }}
                                       style={{ width: '100%', padding: '8px 12px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', fontSize: '12px', color: 'var(--text)', borderBottom: '1px solid var(--border-soft)' }}
                                       onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gray-100)'; }}
                                       onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
-                                    >{user}</button>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
+                                    >None</button>
+                                    {salesUsers.map(user => (
+                                      <button key={user} onClick={() => { handleFieldUpdate(selectedUser.id, 'coOwner', user); setCoOwnerDropdownOpen(false); }}
+                                        style={{ width: '100%', padding: '8px 12px', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', fontSize: '12px', color: 'var(--text)', borderBottom: '1px solid var(--border-soft)' }}
+                                        onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--gray-100)'; }}
+                                        onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
+                                      >{user}</button>
+                                    ))}
+                                  </div>
+                                )}
+                              </>
+                            ) : (
+                              <div style={{ padding: '8px 12px', background: 'var(--gray-100)', border: '1px solid var(--border)', borderRadius: 'var(--r)', fontSize: '12px', color: 'var(--text)' }}>
+                                {selectedUser.coOwner || '-'}
+                              </div>
+                            )}
                           </div>
-                        ) : (
-                          <div>
-                            <label style={{ display: 'block', marginBottom: '4px', color: 'var(--text-3)', fontSize: '12px' }}>Co-Owner</label>
-                            <div style={{ padding: '8px 12px', background: 'var(--gray-100)', border: '1px solid var(--border)', borderRadius: 'var(--r)', fontSize: '12px', color: 'var(--text)' }}>
-                              {selectedUser.coOwner || '-'}
-                            </div>
-                          </div>
-                        )}
+                        </div>
 
                         {/* Tags */}
                         <div>
